@@ -1,0 +1,42 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "retain-v2",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-11-22",
+  "account_id": "cfe6eb7505a1b76c2599995e0910156c",
+  "upload_source_maps": true,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "retain-v2-db",
+      "database_id": "048dcadd-63b6-4900-b586-e73551c71b23",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SESSIONS",
+      "id": "13e2a8fb016f47dfabbac4765f4d4d4a"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 14 * * *"]
+  },
+  "vars": {
+    "ALLOW_FREE_TRIAL": "true",
+    "FREE_TRIAL_DAYS": "14",
+    "BILLING_MODE": "preview",
+    "GRACE_WARNING_DAYS": "7",
+    "LLM_PROVIDER": "template",
+    "LLM_MODEL": "gpt-4o-mini",
+    "EMAIL_PROVIDER": "none",
+    "SEED_ENABLED": "true",
+    "OWNER_EMAILS": "thrivelife.nguyen@gmail.com",
+    "SEED_ON_BOOT": "true",
+    "APP_URL": "https://retain-v2.nate-nguyen.workers.dev"
+  }
+}
