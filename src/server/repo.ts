@@ -8,6 +8,7 @@ export class HttpError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -30,6 +31,7 @@ export type AgentRow = {
   created_at: string;
   updated_at: string;
   disabled?: number;
+  email_verified_at?: string | null;
 };
 
 export type PolicyRow = {
@@ -569,14 +571,16 @@ export async function insertAgent(
     agencyName: string;
     subscriptionStatus: string;
     trialEndsAt: string | null;
+    emailVerifiedAt?: string | null;
     now: string;
   },
 ): Promise<AgentRow> {
   const id = agent.id ?? crypto.randomUUID();
+  const emailVerifiedAt = agent.emailVerifiedAt === undefined ? agent.now : agent.emailVerifiedAt;
   await sql.run(
     `INSERT INTO agents (
-      id, email, password_hash, name, phone, agency_name, subscription_status, trial_ends_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, email, password_hash, name, phone, agency_name, subscription_status, trial_ends_at, email_verified_at, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       agent.email.trim().toLowerCase(),
@@ -586,6 +590,7 @@ export async function insertAgent(
       agent.agencyName.trim(),
       agent.subscriptionStatus,
       agent.trialEndsAt,
+      emailVerifiedAt,
       agent.now,
       agent.now,
     ],

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { defaultBrand, type PublicBrand } from "../../domain/brand";
 import { useAuth } from "../auth";
 import { FullPage, Notice } from "../components/Shell";
@@ -8,30 +8,40 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { brandStyle, useDocumentBrand } from "../lib/brand";
 import { ApiError, api } from "../lib/api";
-import type { Agent } from "../types";
+import type { Agent, VaSession } from "../types";
 
 export function LoginPage({ brand = defaultBrand() }: { brand?: PublicBrand }) {
-  const { agent, config, loading, setAgent } = useAuth();
+  const { agent, va, config, loading, setAgent, setVa } = useAuth();
   useDocumentBrand(brand);
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  if (!loading && va) return <Navigate to={"/va"} replace />;
   if (!loading && agent) return <Navigate to={"/"} replace />;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
     setError("");
+    setNeedsVerification(false);
     try {
-      const result = await api<{ agent: Agent }>("/api/auth/login", {
+      const result = await api<{ agent?: Agent; va?: VaSession; role?: string }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
+      if (result.va) {
+        setVa(result.va);
+        navigate("/va");
+        return;
+      }
+      if (!result.agent) throw new ApiError("Sign-in failed.", 500);
       setAgent(result.agent);
       navigate("/");
     } catch (caught) {
+      setNeedsVerification(caught instanceof ApiError && caught.code === "email_unverified");
       setError(caught instanceof ApiError ? caught.message : "Sign-in failed.");
     } finally {
       setPending(false);
@@ -59,6 +69,7 @@ export function LoginPage({ brand = defaultBrand() }: { brand?: PublicBrand }) {
         <Button type="submit" disabled={pending}>
           {pending ? "Signing in..." : "Sign in"}
         </Button>
+        {needsVerification ? <ResendVerification email={email} /> : null}
       </form>
       {config?.seedEnabled ? (
         <div className="mt-6 rounded-xl border border-line bg-paper p-4 text-sm text-muted">
@@ -79,6 +90,8 @@ export function SignupPage() {
   const [form, setForm] = useState({ name: "", email: "", password: "", phone: "", agencyName: "" });
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [emailSent, setEmailSent] = useState(true);
   if (!loading && agent) return <Navigate to={"/"} replace />;
 
   async function submit(event: React.FormEvent) {
@@ -86,10 +99,16 @@ export function SignupPage() {
     setPending(true);
     setError("");
     try {
-      const result = await api<{ agent: Agent }>("/api/auth/signup", {
+      const result = await api<{ agent?: Agent; verificationRequired?: boolean; email?: string; emailSent?: boolean }>("/api/auth/signup", {
         method: "POST",
         body: JSON.stringify(form),
       });
+      if (result.verificationRequired) {
+        setPendingEmail(result.email || form.email);
+        setEmailSent(result.emailSent !== false);
+        return;
+      }
+      if (!result.agent) throw new ApiError("Could not create the account.", 500);
       setAgent(result.agent);
       navigate("/");
     } catch (caught) {
@@ -97,6 +116,30 @@ export function SignupPage() {
     } finally {
       setPending(false);
     }
+  }
+
+  if (pendingEmail) {
+    return (
+      <AuthFrame
+        brand={defaultBrand()}
+        title="Check your email"
+        footer={
+          <>
+            Already verified? <Link to="/login">Sign in</Link>
+          </>
+        }
+      >
+        <div className="grid gap-4">
+          <p>Check your email to verify your account.</p>
+          <p className="text-sm text-muted">
+            {emailSent
+              ? `We sent a verification link to ${pendingEmail}. Open it to finish creating your Palace Desk account. The link expires in 24 hours.`
+              : `Your account was created, but the verification email to ${pendingEmail} could not be sent. Resend it below.`}
+          </p>
+          <ResendVerification email={pendingEmail} />
+        </div>
+      </AuthFrame>
+    );
   }
 
   return (
@@ -134,6 +177,74 @@ export function SignupPage() {
           {pending ? "Creating..." : "Create account"}
         </Button>
       </form>
+    </AuthFrame>
+  );
+}
+
+const verifyRequests = new Map<string, Promise<{ agent: Agent }>>();
+
+function verifyEmailRequest(token: string): Promise<{ agent: Agent }> {
+  const existing = verifyRequests.get(token);
+  if (existing) return existing;
+  const pending = api<{ agent: Agent }>("/api/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+  verifyRequests.set(token, pending);
+  return pending;
+}
+
+export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const token = params.get("token")?.trim() ?? "";
+  const { setAgent } = useAuth();
+  useDocumentBrand(defaultBrand());
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(Boolean(token));
+
+  useEffect(() => {
+    if (!token) {
+      setError("This verification link is missing a token. Request a new email below.");
+      setPending(false);
+      return;
+    }
+    let cancelled = false;
+    verifyEmailRequest(token)
+      .then((result) => {
+        if (cancelled) return;
+        setAgent(result.agent);
+        navigate("/");
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return;
+        setPending(false);
+        verifyRequests.delete(token);
+        setError(caught instanceof ApiError ? caught.message : "Could not verify that email.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate, setAgent, token]);
+
+  return (
+    <AuthFrame
+      brand={defaultBrand()}
+      title={pending ? "Verifying your email" : "Verify your email"}
+      footer={
+        <>
+          <Link to="/login">Back to sign in</Link>
+        </>
+      }
+    >
+      {pending ? <p className="text-sm text-muted">Checking your verification link...</p> : null}
+      {error ? (
+        <div className="grid gap-4">
+          <Notice>{error}</Notice>
+          <p className="text-sm text-muted">Request a new link. It expires in 24 hours.</p>
+          <ResendVerification />
+        </div>
+      ) : null}
     </AuthFrame>
   );
 }
@@ -190,6 +301,57 @@ function AuthFrame({
         </div>
       </section>
     </div>
+  );
+}
+
+function ResendVerification({ email }: { email?: string }) {
+  const [value, setValue] = useState(email ?? "");
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (email) setValue(email);
+  }, [email]);
+
+  async function send(event?: React.FormEvent) {
+    event?.preventDefault();
+    setPending(true);
+    setNotice("");
+    setError("");
+    try {
+      await api("/api/auth/resend-verification", { method: "POST", body: JSON.stringify({ email: value }) });
+      setNotice("Verification email sent. It expires in 24 hours.");
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Could not send the verification email.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (email) {
+    return (
+      <div className="grid gap-3">
+        {notice ? <Notice tone="ok">{notice}</Notice> : null}
+        {error ? <Notice>{error}</Notice> : null}
+        <Button type="button" variant="outline" disabled={pending} onClick={() => void send()}>
+          {pending ? "Sending..." : "Resend verification email"}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form className="grid gap-3" onSubmit={(event) => void send(event)}>
+      {notice ? <Notice tone="ok">{notice}</Notice> : null}
+      {error ? <Notice>{error}</Notice> : null}
+      <Field id="resend-email" label="Email">
+        <Input id="resend-email" type="email" autoComplete="email" value={value} onChange={(event) => setValue(event.target.value)} required />
+      </Field>
+      <Button type="submit" variant="outline" disabled={pending}>
+        {pending ? "Sending..." : "Resend verification email"}
+      </Button>
+    </form>
   );
 }
 

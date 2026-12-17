@@ -72,7 +72,37 @@ import { readSettings, saveSettings } from "../src/server/settings";
 import { changeOwnPassword, updateOwnProfile } from "../src/server/self-account";
 import { addCatalogProduct, addExpense, attention, listCatalog, listDeals, markIssuePaid, setGoal, submitDeal, tracker, updateDeal, upsertKpi, ensureCatalog } from "../src/server/desk";
 import { addContact, addTask, crmBoard, leaderboard, licenseTable, listDirectory as listCarrierDirectory, listWorksheets, saveWorksheet, toggleTask, updateDirectory, updateLicenseRow } from "../src/server/workspace";
-import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import {
+  consumeEmailVerification,
+  emailVerificationActive,
+  markEmailVerified,
+  mustVerifyEmail,
+  resendAccountVerification,
+  sendAccountVerification,
+} from "../src/server/email-verify";
+import {
+  addAgentComment,
+  addVaComment,
+  applyAgentAction,
+  applyVaAction,
+  createVaAccount,
+  createWorkOrder,
+  getVa,
+  getVaByEmail,
+  getVaWorkOrder,
+  getWorkOrder,
+  listVaAccounts,
+  listVaQueue,
+  listWorkOrders,
+  presentVa,
+  revokeVaAccount,
+  searchBook,
+  vaEmailExists,
+  vaSummary,
+  workOrderEmail,
+  type VaAccount,
+} from "../src/server/va";
 import {
   adminOverview,
   assertPlatformOwner,
@@ -188,7 +218,9 @@ app.use("/api/*", async (c, next) => {
 });
 
 app.onError((error, c) => {
-  if (error instanceof HttpError) return c.json({ error: error.message }, error.status as 400);
+  if (error instanceof HttpError) {
+    return c.json(error.code ? { error: error.message, code: error.code } : { error: error.message }, error.status as 400);
+  }
   console.error(error);
   return c.json({ error: "Something went wrong. Try that again." }, 500);
 });
@@ -235,7 +267,7 @@ app.post("/api/join/:token", async (c) => {
   if (password.length < 10) throw new HttpError("Use at least 10 characters for the password.", 400);
   if (!name) throw new HttpError("Enter your name.", 400);
   const sql = c.get("sql");
-  if (await getAgentByEmail(sql, email)) throw new HttpError("An account with that email already exists.", 409);
+  if (await getAgentByEmail(sql, email) || (await vaEmailExists(sql, email))) throw new HttpError("An account with that email already exists.", 409);
   const token = c.req.param("token");
   const preview = await previewOwnerInvite(sql, token, new Date().toISOString());
   if (preview.status !== "active") throw new HttpError("This invite can no longer be used.", 410);
@@ -268,10 +300,12 @@ app.post("/api/auth/signup", async (c) => {
   if (password.length < 10) throw new HttpError("Use at least 10 characters for the password.", 400);
   if (!name) throw new HttpError("Enter your name.", 400);
   const sql = c.get("sql");
-  if (await getAgentByEmail(sql, email)) throw new HttpError("An account with that email already exists.", 409);
+  if (await getAgentByEmail(sql, email) || (await vaEmailExists(sql, email))) throw new HttpError("An account with that email already exists.", 409);
   const config = readConfig(c.env, c.req.url);
   const now = new Date();
+  const stamp = now.toISOString();
   const trialEnds = config.allowFreeTrial ? new Date(now.getTime() + config.freeTrialDays * 86_400_000).toISOString() : null;
+  const verifyEmail = emailVerificationActive(config) && !isPlatformOwner(email, config);
   const agent = await insertAgent(sql, {
     email,
     passwordHash: await hashPassword(password),
@@ -280,12 +314,22 @@ app.post("/api/auth/signup", async (c) => {
     agencyName,
     subscriptionStatus: config.allowFreeTrial ? "trialing" : "inactive",
     trialEndsAt: trialEnds,
-    now: now.toISOString(),
+    emailVerifiedAt: verifyEmail ? null : stamp,
+    now: stamp,
   });
   const inviteCode = String(body.inviteCode ?? "").trim();
   if (inviteCode) await joinTeam(sql, agent.id, inviteCode, now.toISOString());
   const joinToken = String(body.joinToken ?? "").trim();
   if (joinToken) await acceptOwnerInvite(sql, agent.id, joinToken, now.toISOString());
+  if (verifyEmail) {
+    let emailSent = true;
+    try {
+      await sendAccountVerification(sql, agent, config, stamp);
+    } catch {
+      emailSent = false;
+    }
+    return c.json({ verificationRequired: true, email: agent.email, emailSent });
+  }
   await startSession(c, agent.id);
   return c.json({ agent: await presentAgent(c, agent) });
 });
@@ -296,13 +340,48 @@ app.post("/api/auth/login", async (c) => {
   const password = String(body.password ?? "");
   if (await limited(c, email)) throw new HttpError("Too many sign-in attempts. Wait a few minutes and try again.", 429);
   const agent = await getAgentByEmail(c.get("sql"), email);
-  if (!agent || !(await verifyPassword(password, agent.password_hash))) {
+  if (!agent) {
+    const va = await getVaByEmail(c.get("sql"), email);
+    if (!va || !(await verifyPassword(password, va.password_hash))) {
+      throw new HttpError("Email or password is not right.", 401);
+    }
+    if (!va.active) throw new HttpError("This VA account is turned off. Ask your agent to turn it back on.", 403);
+    await startVaSession(c, va.id);
+    return c.json({ va: await presentVa(c.get("sql"), va, readConfig(c.env, c.req.url).appUrl), role: "va" });
+  }
+  if (!(await verifyPassword(password, agent.password_hash))) {
     throw new HttpError("Email or password is not right.", 401);
   }
   const refusal = signInRefusal(agent);
   if (refusal) throw new HttpError(refusal, 403);
+  const config = readConfig(c.env, c.req.url);
+  if (mustVerifyEmail(agent, config)) {
+    throw new HttpError(
+      "Verify your email before you sign in. Check your inbox for the link from Premium Palace.",
+      403,
+      "email_unverified",
+    );
+  }
+  if (emailVerificationActive(config) && !agent.email_verified_at) await markEmailVerified(c.get("sql"), agent.id, new Date().toISOString());
   await startSession(c, agent.id);
   return c.json({ agent: await presentAgent(c, agent) });
+});
+
+app.post("/api/auth/verify-email", async (c) => {
+  const body = await readJson(c);
+  const agent = await consumeEmailVerification(c.get("sql"), String(body.token ?? ""), new Date().toISOString());
+  await startSession(c, agent.id);
+  return c.json({ agent: await presentAgent(c, agent) });
+});
+
+app.post("/api/auth/resend-verification", async (c) => {
+  const body = await readJson(c);
+  const email = String(body.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError("Enter a valid email.", 400);
+  const config = readConfig(c.env, c.req.url);
+  if (!emailVerificationActive(config)) return c.json({ ok: true, sent: false });
+  const sent = await resendAccountVerification(c.get("sql"), email, config, new Date().toISOString());
+  return c.json({ ok: true, sent: sent === "sent" });
 });
 
 app.post("/api/auth/logout", async (c) => {
@@ -310,6 +389,7 @@ app.post("/api/auth/logout", async (c) => {
   if (token) {
     await c.env.SESSIONS.delete(`sess:${token}`);
     await c.get("sql").run("DELETE FROM agent_sessions WHERE token = ?", [token]);
+    await c.get("sql").run("DELETE FROM va_sessions WHERE token = ?", [token]);
   }
   c.header("Set-Cookie", sessionCookie("", 0, isSecure(c.req.url)));
   return c.json({ ok: true });
@@ -322,10 +402,12 @@ app.post("/api/auth/reset-password", async (c) => {
 });
 
 app.get("/api/me", async (c) => {
+  const va = await currentVa(c);
+  if (va) return c.json({ agent: null, va: await presentVa(c.get("sql"), va, readConfig(c.env, c.req.url).appUrl), brand: defaultBrand() });
   const agent = await currentAgent(c);
-  if (!agent) return c.json({ agent: null, brand: defaultBrand() });
+  if (!agent) return c.json({ agent: null, va: null, brand: defaultBrand() });
   const presented = await presentAgent(c, agent);
-  return c.json({ agent: presented, access: presented.access });
+  return c.json({ agent: presented, va: null, access: presented.access });
 });
 
 app.get("/api/manifest.webmanifest", async (c) => {
@@ -383,6 +465,7 @@ const requireOwner: MiddlewareHandler<AppVars> = async (c, next) => {
 
 const authed = new Hono<AppVars>();
 authed.use("*", async (c, next) => {
+  if (await vaSession(c)) return c.json({ error: "Virtual assistants can only use the VA Portal." }, 403);
   const agent = await currentAgent(c);
   if (!agent) return c.json({ error: "Sign in required." }, 401);
   c.set("agent", agent);
@@ -1849,6 +1932,163 @@ app.post("/api/twilio/inbound", async (c) => {
   return c.text("<Response></Response>", 200, { "Content-Type": "text/xml" });
 });
 
+authed.get("/va-desk/orders", async (c) => {
+  const url = new URL(c.req.url);
+  return c.json({
+    orders: await listWorkOrders(c.get("sql"), c.get("agent").id, {
+      status: url.searchParams.get("status") ?? "",
+      category: url.searchParams.get("category") ?? "",
+    }),
+  });
+});
+
+authed.post("/va-desk/orders", async (c) => {
+  const body = await readJson(c);
+  const now = new Date().toISOString();
+  const created = await createWorkOrder(c.get("sql"), c.get("agent").id, {
+    category: String(body.category ?? ""),
+    priority: String(body.priority ?? "Normal"),
+    dueDate: body.dueDate == null ? null : String(body.dueDate),
+    instructions: String(body.instructions ?? ""),
+    policyId: body.policyId == null ? null : String(body.policyId),
+    clientName: String(body.clientName ?? ""),
+    carrier: String(body.carrier ?? ""),
+    policyNumber: String(body.policyNumber ?? ""),
+    phone: String(body.phone ?? ""),
+    assignedVaId: body.assignedVaId == null ? null : String(body.assignedVaId),
+  }, now);
+  const config = readConfig(c.env, c.req.url);
+  let emailSent = false;
+  if (created.assigneeEmail && emailVerificationActive(config)) {
+    const message = workOrderEmail({
+      portalUrl: `${config.appUrl}/va`,
+      vaName: created.assigneeName || "there",
+      category: created.order.category,
+      clientName: created.order.clientName,
+      carrier: created.order.carrier,
+      policyNumber: created.order.policyNumber,
+      priority: created.order.priority,
+      dueDate: created.order.dueDate,
+      instructions: created.order.instructions,
+    });
+    try {
+      const result = await sendEmail({
+        provider: config.emailProvider,
+        apiKey: config.emailApiKey,
+        from: config.emailFrom,
+        to: created.assigneeEmail,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      });
+      emailSent = result === "sent";
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  return c.json({ order: created.order, emailSent }, 201);
+});
+
+authed.get("/va-desk/orders/:id", async (c) => {
+  return c.json({ order: await getWorkOrder(c.get("sql"), c.get("agent").id, c.req.param("id")) });
+});
+
+authed.post("/va-desk/orders/:id/comments", async (c) => {
+  const body = await readJson(c);
+  const order = await addAgentComment(
+    c.get("sql"),
+    c.get("agent").id,
+    c.get("agent").name,
+    c.req.param("id"),
+    String(body.body ?? ""),
+    new Date().toISOString(),
+  );
+  return c.json({ order });
+});
+
+authed.post("/va-desk/orders/:id/status", async (c) => {
+  const body = await readJson(c);
+  const order = await applyAgentAction(
+    c.get("sql"),
+    c.get("agent").id,
+    c.get("agent").name,
+    c.req.param("id"),
+    String(body.action ?? ""),
+    String(body.comment ?? ""),
+    new Date().toISOString(),
+  );
+  return c.json({ order });
+});
+
+authed.get("/va-desk/vas", async (c) => {
+  const config = readConfig(c.env, c.req.url);
+  return c.json({ vas: await listVaAccounts(c.get("sql"), c.get("agent").id), portalUrl: `${config.appUrl}/va` });
+});
+
+authed.post("/va-desk/vas", async (c) => {
+  const body = await readJson(c);
+  const va = await createVaAccount(c.get("sql"), c.get("agent").id, {
+    name: String(body.name ?? ""),
+    email: String(body.email ?? ""),
+    password: String(body.password ?? ""),
+  }, new Date().toISOString());
+  return c.json({ va, temporaryPassword: String(body.password ?? "") }, 201);
+});
+
+authed.post("/va-desk/vas/:id/revoke", async (c) => {
+  const tokens = await revokeVaAccount(c.get("sql"), c.get("agent").id, c.req.param("id"), new Date().toISOString());
+  for (const token of tokens) await c.env.SESSIONS.delete(`sess:${token}`);
+  return c.json({ ok: true });
+});
+
+authed.get("/va-desk/policies", async (c) => {
+  const rows = await searchBook(c.get("sql"), c.get("agent").id, new URL(c.req.url).searchParams.get("q") ?? "");
+  return c.json({
+    policies: rows.map((row) => ({
+      id: row.id,
+      clientName: row.client_name,
+      carrier: row.carrier,
+      policyNumber: row.policy_number,
+      phone: row.phone,
+    })),
+  });
+});
+
+app.get("/api/va/summary", async (c) => {
+  const va = await requireVa(c);
+  return c.json({ summary: await vaSummary(c.get("sql"), va), va: await presentVa(c.get("sql"), va, readConfig(c.env, c.req.url).appUrl) });
+});
+
+app.get("/api/va/orders", async (c) => {
+  const va = await requireVa(c);
+  const url = new URL(c.req.url);
+  return c.json({
+    orders: await listVaQueue(c.get("sql"), va, {
+      status: url.searchParams.get("status") ?? "",
+      category: url.searchParams.get("category") ?? "",
+    }),
+  });
+});
+
+app.get("/api/va/orders/:id", async (c) => {
+  const va = await requireVa(c);
+  return c.json({ order: await getVaWorkOrder(c.get("sql"), va, c.req.param("id")) });
+});
+
+app.post("/api/va/orders/:id/status", async (c) => {
+  const va = await requireVa(c);
+  const body = await readJson(c);
+  const order = await applyVaAction(c.get("sql"), va, c.req.param("id"), String(body.action ?? ""), String(body.comment ?? ""), new Date().toISOString());
+  return c.json({ order });
+});
+
+app.post("/api/va/orders/:id/comments", async (c) => {
+  const va = await requireVa(c);
+  const body = await readJson(c);
+  const order = await addVaComment(c.get("sql"), va, c.req.param("id"), String(body.body ?? ""), new Date().toISOString());
+  return c.json({ order });
+});
+
 app.route("/api", authed);
 
 export default {
@@ -2001,6 +2241,23 @@ async function ensureSchema(env: Env) {
     await env.DB.prepare("ALTER TABLE license_rows ADD COLUMN last_verified TEXT").run();
     await env.DB.prepare("ALTER TABLE license_rows ADD COLUMN verify_note TEXT NOT NULL DEFAULT 'Please verify'").run();
   }
+  const verifiedColumn = await env.DB.prepare("PRAGMA table_info(agents)").all<{ name: string }>();
+  const verifiedNames = new Set((verifiedColumn.results ?? []).map((column) => column.name));
+  if (!verifiedNames.has("email_verified_at")) {
+    await env.DB.prepare("ALTER TABLE agents ADD COLUMN email_verified_at TEXT").run();
+    await env.DB.prepare("UPDATE agents SET email_verified_at = created_at WHERE email_verified_at IS NULL").run();
+  }
+  const vaAccounts = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'va_accounts'").first();
+  if (!vaAccounts) await runSql(env, VA_SQL);
+  const verifications = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'email_verifications'").first();
+  if (!verifications) {
+    await runSql(
+      env,
+      EMAIL_VERIFY_SQL.split(";")
+        .filter((statement) => !/^\s*(ALTER|UPDATE)\s/i.test(statement.trim()))
+        .join(";"),
+    );
+  }
   const controls = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'").first();
   if (!controls) {
     const columns = await env.DB.prepare("PRAGMA table_info(agents)").all<{ name: string }>();
@@ -2095,6 +2352,39 @@ async function accessFor(sql: Sql, agent: AgentRow): Promise<boolean> {
     comp: compInput(comp),
     disabled: Boolean(agent.disabled),
   });
+}
+
+async function sessionValue(c: { env: Env; req: { header: (name: string) => string | undefined } }): Promise<string | null> {
+  const token = readCookie(c.req.header("Cookie"), "retain_session");
+  if (!token) return null;
+  return c.env.SESSIONS.get(`sess:${token}`);
+}
+
+async function vaSession(c: { env: Env; req: { header: (name: string) => string | undefined } }): Promise<boolean> {
+  const value = await sessionValue(c);
+  return Boolean(value?.startsWith("va:"));
+}
+
+async function currentVa(c: { env: Env; req: { header: (name: string) => string | undefined }; get: (key: "sql") => Sql }): Promise<VaAccount | null> {
+  const value = await sessionValue(c);
+  if (!value?.startsWith("va:")) return null;
+  const va = await getVa(c.get("sql"), value.slice(3));
+  if (!va || !va.active) return null;
+  return va;
+}
+
+async function requireVa(c: { env: Env; req: { header: (name: string) => string | undefined }; get: (key: "sql") => Sql }): Promise<VaAccount> {
+  if (await currentAgent(c)) throw new HttpError("The VA Portal is for virtual assistants.", 403);
+  const va = await currentVa(c);
+  if (!va) throw new HttpError("Sign in required.", 401);
+  return va;
+}
+
+async function startVaSession(c: { env: Env; req: { url: string }; header: (name: string, value: string) => void }, vaId: string) {
+  const token = [...crypto.getRandomValues(new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  await c.env.SESSIONS.put(`sess:${token}`, `va:${vaId}`, { expirationTtl: 60 * 60 * 24 * 30 });
+  await fromD1(c.env.DB).run("INSERT INTO va_sessions (token, va_id, created_at) VALUES (?, ?, ?)", [token, vaId, new Date().toISOString()]);
+  c.header("Set-Cookie", sessionCookie(token, 60 * 60 * 24 * 30, isSecure(c.req.url)));
 }
 
 async function currentAgent(c: { env: Env; req: { header: (name: string) => string | undefined }; get: (key: "sql") => Sql }): Promise<AgentRow | null> {
