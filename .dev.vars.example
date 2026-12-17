@@ -38,3 +38,4 @@ APP_URL=http://127.0.0.1:43217
 # EMAIL_PROVIDER=resend
 # EMAIL_API_KEY=
 # EMAIL_FROM=Retain <alerts@example.com>
+# When all three are set, new sign-ups must open the verification link before they can sign in.

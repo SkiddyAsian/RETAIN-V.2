@@ -17,7 +17,7 @@ import { AdminInvitesPage } from "./pages/admin/InvitesPage";
 import { AdminConfigPage } from "./pages/admin/ConfigPage";
 import { AdminPlatformPage } from "./pages/admin/PlatformPage";
 import { AccountDetailPage, AdminAccessPage, AdminAccountsPage, AdminAuditPage, AdminManagersPage, AdminOverviewPage } from "./pages/admin/pages";
-import { LoginPage, SignupPage, TeamSignInPage } from "./pages/AuthPages";
+import { LoginPage, SignupPage, TeamSignInPage, VerifyEmailPage } from "./pages/AuthPages";
 import { BrandingPage } from "./pages/BrandingPage";
 import { BookDeskPage } from "./pages/BookDeskPage";
 import { BookPage } from "./pages/BookPage";
@@ -40,6 +40,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/t/:slug" element={<TeamSignInPage />} />
       <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
       <Route path="/join/:token" element={<JoinPage />} />

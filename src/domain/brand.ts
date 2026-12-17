@@ -32,6 +32,7 @@ export type BrandInput = {
 const RESERVED_SLUGS = new Set([
   "login",
   "signup",
+  "verify-email",
   "api",
   "t",
   "book",

@@ -42,7 +42,7 @@ To install the PWA, use the browser's install control after the production build
 
 ## What the app does
 
-- Email sign-up and sign-in. Passwords are hashed with PBKDF2. Sessions are HttpOnly cookies.
+- Email sign-up and sign-in. Passwords are hashed with PBKDF2. Sessions are HttpOnly cookies. When `EMAIL_PROVIDER=resend` and both `EMAIL_API_KEY` and `EMAIL_FROM` are set, a new account stays unverified until the person opens the Premium Palace link in the verification email. That link expires in 24 hours. Existing accounts, seeded demo accounts, and `OWNER_EMAILS` stay verified. Without Resend configured, sign-up verifies the account immediately.
 - Every policy query is scoped to the signed-in agent. A client id from another book returns "not found".
 - Stripe Checkout, the Customer Portal, and signed webhooks. Only `sk_test_` keys are accepted.
 - `ALLOW_FREE_TRIAL=true` starts a trial on sign-up. The trial length is `FREE_TRIAL_DAYS`. The book stays locked when the trial ends, the same as an inactive or past-due subscription. The flag does not bypass the lock by itself.
@@ -115,6 +115,8 @@ An agent number is used when that agent's Account SID matches the inbound `Accou
 ### Email and the morning job
 
 The cron is `0 14 * * *`, which is 9:00am US Eastern during standard time and 6:00am Pacific. Change `triggers.crons` in `wrangler.jsonc` if you want a different hour. The job skips agents who do not have an active subscription or an unexpired trial.
+
+The same Resend settings send the sign-up verification email. `migrations/0018_email_verification.sql` stores `email_verified_at` and hashed verification tokens. Apply it with the other D1 migrations. Accounts already in the database are marked verified by that migration.
 
 ## Deploy
 

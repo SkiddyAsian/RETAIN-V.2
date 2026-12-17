@@ -204,20 +204,23 @@ export async function sendEmail(options: {
   to: string;
   subject: string;
   text: string;
+  html?: string;
 }): Promise<"sent" | "logged"> {
   if (options.provider !== "resend" || !options.apiKey || !options.from) return "logged";
+  const payload: Record<string, unknown> = {
+    from: options.from,
+    to: [options.to],
+    subject: options.subject,
+    text: options.text,
+  };
+  if (options.html) payload.html = options.html;
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${options.apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      from: options.from,
-      to: [options.to],
-      subject: options.subject,
-      text: options.text,
-    }),
+    body: JSON.stringify(payload),
   });
   if (!response.ok) throw new Error(`Email send failed (${response.status})`);
   return "sent";

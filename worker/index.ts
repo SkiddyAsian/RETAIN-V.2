@@ -72,7 +72,15 @@ import { readSettings, saveSettings } from "../src/server/settings";
 import { changeOwnPassword, updateOwnProfile } from "../src/server/self-account";
 import { addCatalogProduct, addExpense, attention, listCatalog, listDeals, markIssuePaid, setGoal, submitDeal, tracker, updateDeal, upsertKpi, ensureCatalog } from "../src/server/desk";
 import { addContact, addTask, crmBoard, leaderboard, licenseTable, listDirectory as listCarrierDirectory, listWorksheets, saveWorksheet, toggleTask, updateDirectory, updateLicenseRow } from "../src/server/workspace";
-import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import {
+  consumeEmailVerification,
+  emailVerificationActive,
+  markEmailVerified,
+  mustVerifyEmail,
+  resendAccountVerification,
+  sendAccountVerification,
+} from "../src/server/email-verify";
 import {
   adminOverview,
   assertPlatformOwner,
@@ -188,7 +196,9 @@ app.use("/api/*", async (c, next) => {
 });
 
 app.onError((error, c) => {
-  if (error instanceof HttpError) return c.json({ error: error.message }, error.status as 400);
+  if (error instanceof HttpError) {
+    return c.json(error.code ? { error: error.message, code: error.code } : { error: error.message }, error.status as 400);
+  }
   console.error(error);
   return c.json({ error: "Something went wrong. Try that again." }, 500);
 });
@@ -271,7 +281,9 @@ app.post("/api/auth/signup", async (c) => {
   if (await getAgentByEmail(sql, email)) throw new HttpError("An account with that email already exists.", 409);
   const config = readConfig(c.env, c.req.url);
   const now = new Date();
+  const stamp = now.toISOString();
   const trialEnds = config.allowFreeTrial ? new Date(now.getTime() + config.freeTrialDays * 86_400_000).toISOString() : null;
+  const verifyEmail = emailVerificationActive(config) && !isPlatformOwner(email, config);
   const agent = await insertAgent(sql, {
     email,
     passwordHash: await hashPassword(password),
@@ -280,12 +292,22 @@ app.post("/api/auth/signup", async (c) => {
     agencyName,
     subscriptionStatus: config.allowFreeTrial ? "trialing" : "inactive",
     trialEndsAt: trialEnds,
-    now: now.toISOString(),
+    emailVerifiedAt: verifyEmail ? null : stamp,
+    now: stamp,
   });
   const inviteCode = String(body.inviteCode ?? "").trim();
   if (inviteCode) await joinTeam(sql, agent.id, inviteCode, now.toISOString());
   const joinToken = String(body.joinToken ?? "").trim();
   if (joinToken) await acceptOwnerInvite(sql, agent.id, joinToken, now.toISOString());
+  if (verifyEmail) {
+    let emailSent = true;
+    try {
+      await sendAccountVerification(sql, agent, config, stamp);
+    } catch {
+      emailSent = false;
+    }
+    return c.json({ verificationRequired: true, email: agent.email, emailSent });
+  }
   await startSession(c, agent.id);
   return c.json({ agent: await presentAgent(c, agent) });
 });
@@ -301,8 +323,34 @@ app.post("/api/auth/login", async (c) => {
   }
   const refusal = signInRefusal(agent);
   if (refusal) throw new HttpError(refusal, 403);
+  const config = readConfig(c.env, c.req.url);
+  if (mustVerifyEmail(agent, config)) {
+    throw new HttpError(
+      "Verify your email before you sign in. Check your inbox for the link from Premium Palace.",
+      403,
+      "email_unverified",
+    );
+  }
+  if (emailVerificationActive(config) && !agent.email_verified_at) await markEmailVerified(c.get("sql"), agent.id, new Date().toISOString());
   await startSession(c, agent.id);
   return c.json({ agent: await presentAgent(c, agent) });
+});
+
+app.post("/api/auth/verify-email", async (c) => {
+  const body = await readJson(c);
+  const agent = await consumeEmailVerification(c.get("sql"), String(body.token ?? ""), new Date().toISOString());
+  await startSession(c, agent.id);
+  return c.json({ agent: await presentAgent(c, agent) });
+});
+
+app.post("/api/auth/resend-verification", async (c) => {
+  const body = await readJson(c);
+  const email = String(body.email ?? "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError("Enter a valid email.", 400);
+  const config = readConfig(c.env, c.req.url);
+  if (!emailVerificationActive(config)) return c.json({ ok: true, sent: false });
+  const sent = await resendAccountVerification(c.get("sql"), email, config, new Date().toISOString());
+  return c.json({ ok: true, sent: sent === "sent" });
 });
 
 app.post("/api/auth/logout", async (c) => {
@@ -2000,6 +2048,21 @@ async function ensureSchema(env: Env) {
     await env.DB.prepare("ALTER TABLE license_rows ADD COLUMN source_url TEXT NOT NULL DEFAULT ''").run();
     await env.DB.prepare("ALTER TABLE license_rows ADD COLUMN last_verified TEXT").run();
     await env.DB.prepare("ALTER TABLE license_rows ADD COLUMN verify_note TEXT NOT NULL DEFAULT 'Please verify'").run();
+  }
+  const verifiedColumn = await env.DB.prepare("PRAGMA table_info(agents)").all<{ name: string }>();
+  const verifiedNames = new Set((verifiedColumn.results ?? []).map((column) => column.name));
+  if (!verifiedNames.has("email_verified_at")) {
+    await env.DB.prepare("ALTER TABLE agents ADD COLUMN email_verified_at TEXT").run();
+    await env.DB.prepare("UPDATE agents SET email_verified_at = created_at WHERE email_verified_at IS NULL").run();
+  }
+  const verifications = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'email_verifications'").first();
+  if (!verifications) {
+    await runSql(
+      env,
+      EMAIL_VERIFY_SQL.split(";")
+        .filter((statement) => !/^\s*(ALTER|UPDATE)\s/i.test(statement.trim()))
+        .join(";"),
+    );
   }
   const controls = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'").first();
   if (!controls) {

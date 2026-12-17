@@ -373,7 +373,16 @@ export async function seedDemo(sql: Sql, now = new Date()): Promise<{ created: b
   await seedV2(sql, now);
   await seedV3(sql, now);
   if (!existing) await sql.run("INSERT INTO app_flags (key, value) VALUES ('seed_v1', ?)", [stamp]);
+  await verifyKnownDemoAccounts(sql, stamp);
   return { created: !existing };
+}
+
+async function verifyKnownDemoAccounts(sql: Sql, now: string) {
+  const emails = [DEMO_AGENT_EMAIL, LOCKED_AGENT_EMAIL, ...PORTAL_AGENTS.map((row) => row[1])];
+  await sql.run(
+    `UPDATE agents SET email_verified_at = COALESCE(email_verified_at, ?), updated_at = CASE WHEN email_verified_at IS NULL THEN ? ELSE updated_at END WHERE email IN (${emails.map(() => "?").join(", ")})`,
+    [now, now, ...emails],
+  );
 }
 
 export async function ensureDemoTeam(sql: Sql, now = new Date()): Promise<void> {
