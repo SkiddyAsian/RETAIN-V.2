@@ -34,6 +34,8 @@ import { CrmPage, LeaderboardPage, LicensingPage, WorksheetPage } from "./pages/
 import { RetentionPage, TrackerRoute } from "./pages/PortalPages";
 import { SettingsPage } from "./pages/SettingsPage";
 import { AccountPage } from "./pages/AccountPage";
+import { VaDeskPage } from "./v2/VaDeskPage";
+import { VaPortalPage } from "./v2/VaPortalPage";
 
 export function App() {
   return (
@@ -44,6 +46,7 @@ export function App() {
       <Route path="/t/:slug" element={<TeamSignInPage />} />
       <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
       <Route path="/join/:token" element={<JoinPage />} />
+      <Route path="/va" element={<VaPortalPage />} />
       <Route element={<Shell2 />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/payouts" element={<PayoutsPage />} />
@@ -66,6 +69,7 @@ export function App() {
         <Route path="/customize" element={<CustomizePage />} />
         <Route path="/chargebacks" element={<ChargebacksPage />} />
         <Route path="/retention" element={<RetentionDesk />} />
+        <Route path="/va-desk" element={<VaDeskPage />} />
         <Route path="/retention/overview" element={<RetentionPage />} />
         <Route path="/licensing" element={<LicensingPage />} />
         <Route path="/worksheet" element={<WorksheetPage />} />

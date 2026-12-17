@@ -22,6 +22,7 @@ export function createSql(): Sql {
   db.exec(readFileSync(new URL("../migrations/0016_thrive_comp.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../migrations/0017_advance_terms.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../migrations/0018_email_verification.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0019_va.sql", import.meta.url), "utf8"));
   return {
     async all<T>(query: string, params: unknown[] = []) {
       return db.prepare(query).all(...(params as SQLInputValue[])) as T[];

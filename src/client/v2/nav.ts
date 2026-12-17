@@ -1,4 +1,4 @@
-import { Award, Crown, BarChart3, Bell, BookOpen, Building2, ClipboardList, FileSpreadsheet, FileText, GitBranch, Grid2x2, Home, LayoutDashboard, LineChart, Library, Mail, MessageSquare, Palette, RotateCcw, ScrollText, Settings, Shield, ShieldAlert, SlidersHorizontal, Swords, TrendingUp, Trophy, Upload, UserCog, Users, CalendarClock, type LucideIcon } from "lucide-react";
+import { Award, Crown, BarChart3, Bell, BookOpen, Building2, ClipboardList, FileSpreadsheet, FileText, GitBranch, Grid2x2, Home, LayoutDashboard, LifeBuoy, LineChart, Library, Mail, MessageSquare, Palette, RotateCcw, ScrollText, Settings, Shield, ShieldAlert, SlidersHorizontal, Swords, TrendingUp, Trophy, Upload, UserCog, Users, CalendarClock, type LucideIcon } from "lucide-react";
 import type { NavId } from "../../domain/prefs";
 
 export type NavItem = { id: NavId; to: string; label: string; icon: LucideIcon; end?: boolean };
@@ -10,6 +10,7 @@ export const NAV_META: Record<NavId, NavItem> = {
   leaderboard: { id: "leaderboard", to: "/leaderboard", label: "Leaderboard", icon: Trophy, end: true },
   payouts: { id: "payouts", to: "/payouts", label: "Payouts", icon: CalendarClock },
   retention: { id: "retention", to: "/retention", label: "Retention", icon: Shield, end: true },
+  va: { id: "va", to: "/va-desk", label: "VA Desk", icon: LifeBuoy },
   chargebacks: { id: "chargebacks", to: "/chargebacks", label: "Chargebacks", icon: RotateCcw },
   arena: { id: "arena", to: "/arena", label: "Arena", icon: Swords },
   progress: { id: "progress", to: "/progress", label: "My Progress", icon: LineChart, end: true },
@@ -45,6 +46,7 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
         { to: "/pending", label: "Pending issuance", icon: BarChart3 },
         { to: "/follow-ups", label: "Follow-ups", icon: MessageSquare, hint: "Approve and send texts" },
         { to: "/messages", label: "Messages", icon: Mail },
+        { to: "/va-desk", label: "VA Desk", icon: LifeBuoy, hint: "Work orders for your virtual assistants" },
         { to: "/documents", label: "Documents", icon: FileText, hint: "Packets and surrender forms" },
         { to: "/alerts", label: "Alerts", icon: Bell },
       ],

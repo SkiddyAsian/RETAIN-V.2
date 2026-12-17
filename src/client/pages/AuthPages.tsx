@@ -8,10 +8,10 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { brandStyle, useDocumentBrand } from "../lib/brand";
 import { ApiError, api } from "../lib/api";
-import type { Agent } from "../types";
+import type { Agent, VaSession } from "../types";
 
 export function LoginPage({ brand = defaultBrand() }: { brand?: PublicBrand }) {
-  const { agent, config, loading, setAgent } = useAuth();
+  const { agent, va, config, loading, setAgent, setVa } = useAuth();
   useDocumentBrand(brand);
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -19,6 +19,7 @@ export function LoginPage({ brand = defaultBrand() }: { brand?: PublicBrand }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
+  if (!loading && va) return <Navigate to={"/va"} replace />;
   if (!loading && agent) return <Navigate to={"/"} replace />;
 
   async function submit(event: React.FormEvent) {
@@ -27,10 +28,16 @@ export function LoginPage({ brand = defaultBrand() }: { brand?: PublicBrand }) {
     setError("");
     setNeedsVerification(false);
     try {
-      const result = await api<{ agent: Agent }>("/api/auth/login", {
+      const result = await api<{ agent?: Agent; va?: VaSession; role?: string }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
+      if (result.va) {
+        setVa(result.va);
+        navigate("/va");
+        return;
+      }
+      if (!result.agent) throw new ApiError("Sign-in failed.", 500);
       setAgent(result.agent);
       navigate("/");
     } catch (caught) {

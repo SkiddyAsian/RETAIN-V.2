@@ -49,6 +49,8 @@ const RESERVED_SLUGS = new Set([
   "assets",
   "admin",
   "join",
+  "va",
+  "va-desk",
 ]);
 
 export function defaultBrand(): PublicBrand {

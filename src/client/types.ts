@@ -22,6 +22,14 @@ export type Agent = {
   comp: { note: string; expiresAt: string | null } | null;
 };
 
+export type VaSession = {
+  id: string;
+  name: string;
+  email: string;
+  sponsorName: string;
+  portalUrl: string;
+};
+
 export type PublicConfig = {
   allowFreeTrial: boolean;
   freeTrialDays: number;

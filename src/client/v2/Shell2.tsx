@@ -18,7 +18,7 @@ import { ThemePopover } from "./ThemeQuick";
 import { CarriersMenu } from "./CarriersMenu";
 
 export function Shell2() {
-  const { agent, loading } = useAuth();
+  const { agent, va, loading } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const brand = agent?.brand ?? defaultBrand();
@@ -59,6 +59,7 @@ export function Shell2() {
   }, []);
 
   if (loading) return <FullPage label="Opening..." />;
+  if (va && !agent) return <Navigate to="/va" replace />;
   if (!agent) return <Navigate to="/login" replace />;
   if (onAdmin && !agent.platformOwner) return <Navigate to="/" replace />;
 

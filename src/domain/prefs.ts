@@ -55,6 +55,7 @@ export const NAV_TABS = [
   { id: "leaderboard", label: "Leaderboard" },
   { id: "payouts", label: "Payouts" },
   { id: "retention", label: "Retention" },
+  { id: "va", label: "VA Desk" },
   { id: "chargebacks", label: "Chargebacks" },
   { id: "arena", label: "Arena" },
   { id: "progress", label: "My Progress" },
@@ -63,7 +64,7 @@ export const NAV_TABS = [
 ] as const;
 export const NAV_GROUPS: { label: string; ids: NavId[] }[] = [
   { label: "Main", ids: ["home", "agency", "production", "leaderboard"] },
-  { label: "Sales and operations", ids: ["payouts", "retention", "chargebacks"] },
+  { label: "Sales and operations", ids: ["payouts", "retention", "va", "chargebacks"] },
   { label: "Insights", ids: ["arena", "progress", "team"] },
   { label: "System", ids: ["more"] },
 ];
@@ -164,6 +165,14 @@ function pickOrder<T extends string>(input: unknown, all: readonly T[]): T[] {
 }
 
 /** Saved tab orders from before Agency HQ existed get it placed right after Home, not at the very end. */
+function withVaDesk(raw: unknown, order: NavId[]): NavId[] {
+  if (Array.isArray(raw) && raw.includes("va")) return order;
+  const rest: NavId[] = order.filter((id) => id !== "va");
+  const at = rest.indexOf("retention");
+  rest.splice(at < 0 ? Math.max(rest.length - 1, 0) : at + 1, 0, "va");
+  return rest;
+}
+
 function withAgencyAfterHome(raw: unknown, order: NavId[]): NavId[] {
   if (Array.isArray(raw) && raw.includes("agency")) return order;
   const rest: NavId[] = order.filter((id): id is NavId => id !== "agency");
@@ -195,7 +204,10 @@ export function sanitizePrefs(input: unknown): Prefs {
       order: pickOrder(widgets.order, WIDGETS.map((item) => item.id) as WidgetId[]),
       hidden: pickSet(widgets.hidden, WIDGETS.map((item) => item.id) as WidgetId[]),
     },
-    nav: { order: withAgencyAfterHome(nav.order, pickOrder(nav.order, NAV_TABS.map((tab) => tab.id) as NavId[])), hidden: hiddenNav },
+    nav: {
+      order: withVaDesk(nav.order, withAgencyAfterHome(nav.order, pickOrder(nav.order, NAV_TABS.map((tab) => tab.id) as NavId[]))),
+      hidden: hiddenNav,
+    },
     productionPeriod: (PRODUCTION_PERIODS as readonly unknown[]).includes(raw.productionPeriod) ? (raw.productionPeriod as ProductionPeriod) : base.productionPeriod,
     animations: typeof raw.animations === "boolean" ? raw.animations : base.animations,
   };
