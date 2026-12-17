@@ -67,7 +67,7 @@ import { cleanMapping, cleanStatusMap, commitCarrierImport, listImportPresets, p
 import { acceptOwnerInvite, createOwnerInvite, getOwnerInvite, listOwnerInvites, previewOwnerInvite, revokeOwnerInvite } from "../src/server/owner-invites";
 import { timeframeRange, type Timeframe } from "../src/domain/pipeline";
 import { agencyPolicies, agencySummary, endOfDay, listRecruits, pipelineDesk, saveOwnRecruit, saveRecruit } from "../src/server/agency";
-import { myPipeline, platformDesk } from "../src/server/my-pipeline";
+import { myPipeline, pipelineNavCounts, platformDesk } from "../src/server/my-pipeline";
 import { readSettings, saveSettings } from "../src/server/settings";
 import { changeOwnPassword, updateOwnProfile } from "../src/server/self-account";
 import { addCatalogProduct, addExpense, attention, listCatalog, listDeals, markIssuePaid, setGoal, submitDeal, tracker, updateDeal, upsertKpi, ensureCatalog } from "../src/server/desk";
@@ -805,12 +805,19 @@ authed.get("/v2/nav-counts", async (c) => {
   const sql = c.get("sql");
   const agentId = c.get("agent").id;
   const today = localToday();
-  const [home, retention, impact] = await Promise.all([
+  const [home, retention, impact, pipeline] = await Promise.all([
     homeData(sql, agentId, today, new Date().toISOString()),
     listRetention(sql, agentId),
     chargebackImpact(sql, agentId, today),
+    pipelineNavCounts(sql, agentId, today),
   ]);
-  return c.json({ payouts: home.nudges.lateCount, retention: retentionSummary(retention, today).due, chargebacks: impact.monthCount });
+  return c.json({
+    payouts: home.nudges.lateCount,
+    retention: retentionSummary(retention, today).due,
+    chargebacks: impact.monthCount,
+    pipeline: pipeline.active,
+    pipelineStuck: pipeline.stuck,
+  });
 });
 
 authed.get("/v2/prefs", async (c) => c.json({ prefs: await getPrefs(c.get("sql"), c.get("agent").id) }));

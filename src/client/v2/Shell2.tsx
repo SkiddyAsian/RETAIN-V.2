@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router";
-import { Bell, Bot, Plus, Search, SlidersHorizontal, Zap } from "lucide-react";
+import { Bell, Bot, Plus, Search, SlidersHorizontal, Star, Zap } from "lucide-react";
 import { defaultBrand } from "../../domain/brand";
 import { useAuth } from "../auth";
 import { useDocumentBrand } from "../lib/brand";
@@ -37,7 +37,7 @@ export function Shell2() {
   }, []);
   useEffect(() => {
     if (!agent) return;
-    const load = () => api<{ payouts: number; retention: number; chargebacks: number }>("/api/v2/nav-counts").then(setCounts as never).catch(() => undefined);
+    const load = () => api<{ payouts: number; retention: number; chargebacks: number; pipeline?: number; pipelineStuck?: number }>("/api/v2/nav-counts").then(setCounts as never).catch(() => undefined);
     void load();
     window.addEventListener("retain:refresh", load);
     return () => window.removeEventListener("retain:refresh", load);
@@ -70,10 +70,13 @@ export function Shell2() {
   const ordered = prefs.nav.order.filter((id) => allowed(id) && !hidden.has(id));
   const groups = NAV_GROUPS.map((group) => ({ label: group.label.replace(" and ", " & "), ids: ordered.filter((id) => group.ids.includes(id)) })).filter((group) => group.ids.length);
   const flat = ordered.filter((id) => id !== "more" && id !== "home");
-  const mobile: NavItem[] = [NAV_META.home, ...(flat[0] ? [NAV_META[flat[0]]] : []), ...(flat[1] ? [NAV_META[flat[1]]] : []), { ...NAV_META.more, label: "More" }];
+  const preferred = (["pipeline", ...flat] as NavId[]).filter((id, index, list) => ordered.includes(id) && list.indexOf(id) === index);
+  const mobile: NavItem[] = [NAV_META.home, ...(preferred[0] ? [NAV_META[preferred[0]]] : []), ...(preferred[1] ? [NAV_META[preferred[1]]] : []), { ...NAV_META.more, label: "More" }];
   const leftSlots = mobile.slice(0, 2);
   const rightSlots = mobile.slice(2);
-  const badge = (id: NavId) => (id === "payouts" ? counts.payouts : id === "retention" ? counts.retention : id === "chargebacks" ? counts.chargebacks : 0) || 0;
+  const badge = (id: NavId) => (id === "payouts" ? counts.payouts : id === "retention" ? counts.retention : id === "chargebacks" ? counts.chargebacks : id === "pipeline" ? counts.pipeline : 0) || 0;
+  const stuck = counts.pipelineStuck || 0;
+  const board = location.pathname === "/pipeline" || location.pathname === "/admin/pipeline";
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" });
@@ -82,30 +85,22 @@ export function Shell2() {
   }
 
   const logoBox = brand.logoUrl ? (
-    <img src={brand.logoUrl} alt="" className="h-10 w-10 rounded-xl object-cover" />
+    <img src={brand.logoUrl} alt="" className="h-[30px] w-[30px] rounded-lg object-cover" />
   ) : (
-    <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--g3)] to-[var(--g1)] font-display text-lg text-[color:var(--color-on-accent,#0a0a0a)] shadow-[0_0_18px_-4px_var(--g2)]">{brand.agencyLabel.slice(0, 1)}</span>
+    <span className="grid h-[30px] w-[30px] place-items-center rounded-lg bg-gradient-to-br from-[#E8C85A] to-[#B8942A] text-sm font-bold text-[#14110A]">{(brand.agencyLabel || brand.appName || "P").slice(0, 1)}</span>
   );
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
-      <aside className="v2-aside hidden flex-col text-ink md:sticky md:top-0 md:flex md:h-screen md:overflow-y-auto">
-        <Link to="/" className="flex items-center gap-3 px-5 pb-4 pt-6">
+    <div className="min-h-screen md:grid md:grid-cols-[208px_1fr]">
+      <aside className="v2-aside hidden flex-col text-ink md:sticky md:top-0 md:flex md:h-screen md:overflow-hidden">
+        <Link to="/" className="flex items-center gap-2.5 px-3.5 pb-3 pt-[18px]">
           {logoBox}
-          <span>
-            <span className="block font-display text-lg leading-tight">{brand.appName || "Palace Desk"}</span>
-            <span className="block text-[10px] uppercase tracking-[0.22em] text-teal">Retain 2.0</span>
+          <span className="min-w-0">
+            <span className="block truncate text-[13px] font-semibold leading-tight tracking-[0.2px]">{brand.agencyLabel || brand.appName || "Palace Desk"}</span>
+            <span className="block truncate text-[10.5px] text-[#7C8499]">{brand.appName || "Palace Desk"} · Retain</span>
           </span>
         </Link>
-        <div className="px-4">
-          <button type="button" onClick={() => setDealOpen(true)} className="v2-glow v2-tap flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[var(--g1)] via-[var(--g2)] to-[var(--g3)] text-sm font-semibold text-[color:var(--color-on-accent)]">
-            <Plus className="h-5 w-5" /> Submit Deal
-          </button>
-          <button type="button" onClick={() => window.dispatchEvent(new Event("retain:log"))} className="v2-tap mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-line text-sm text-muted hover:border-teal/50 hover:text-ink">
-            <Zap className="h-4 w-4 text-teal" /> Log today
-          </button>
-        </div>
-        <nav className="mt-2 flex flex-col px-3 pb-4" aria-label="Main">
+        <nav className="mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3" aria-label="Main">
           {groups.map((group) => (
             <div key={group.label}>
               <p className="v2-group-label">{group.label}</p>
@@ -125,12 +120,24 @@ export function Shell2() {
             </div>
           ))}
         </nav>
-        <div className="mt-auto border-t border-line p-4">
-          <Link to="/account" className="block rounded-xl bg-white/[0.04] px-3 py-2 hover:bg-white/[0.07]">
+        <div className="mt-auto px-3 pb-3">
+          <div className="rounded-xl border border-[#2C3042] bg-gradient-to-b from-[#1C1F2C] to-[#161922] p-3">
+            <div className="mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-ink">
+              <Star className="h-4 w-4 fill-[#D4AF37] text-[#D4AF37]" />
+              Palace Coach
+            </div>
+            <p className="text-[11.5px] leading-snug text-[#98A1B5]">
+              {stuck > 0 ? `${stuck} ${stuck === 1 ? "deal is" : "deals are"} past 14 days. Ask what to do next.` : "Ask what to do next on a life insurance deal that needs a call."}
+            </p>
+            <button type="button" onClick={() => setCoachOpen(true)} className="mt-2.5 block w-full rounded-lg border border-[#4A3F1B] py-1.5 text-center text-[11.5px] font-semibold text-[#D4AF37] hover:bg-[#2A2512]">
+              Open coach
+            </button>
+          </div>
+          <Link to="/account" className="mt-3 block rounded-xl px-1 py-1.5 hover:bg-white/[0.04]">
             <p className="truncate text-sm font-medium">{agent.name}</p>
-            <p className="text-[11px] text-muted">{role}</p>
+            <p className="text-[11px] text-[#7C8499]">{role}</p>
           </Link>
-          <button type="button" className="mt-2 w-full text-left text-xs text-muted hover:text-ink" onClick={() => void logout()}>Sign out</button>
+          <button type="button" className="mt-1 w-full text-left text-xs text-[#7C8499] hover:text-ink" onClick={() => void logout()}>Sign out</button>
         </div>
       </aside>
 
@@ -149,7 +156,7 @@ export function Shell2() {
             </button>
           </div>
         </header>
-        <main key={location.pathname} className="v2-page mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-7">
+        <main key={location.pathname} className={cn("v2-page mx-auto w-full", board ? "max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4" : "max-w-7xl px-4 py-5 sm:px-6 sm:py-7")}>
           <Outlet context={{ openKpi: (day: string) => { setKpiDay(day); setKpiOpen(true); } }} />
         </main>
       </div>
@@ -183,7 +190,7 @@ export function Shell2() {
               aria-label="Palace Coach"
               data-testid="coach-fab"
               onClick={() => setCoachOpen(true)}
-              className="v2-glow v2-tap fixed bottom-24 right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[var(--g3)] via-[var(--g2)] to-[var(--g0)] text-[color:var(--color-on-accent)] md:bottom-6 md:right-6"
+              className="v2-glow v2-tap fixed bottom-24 right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[var(--g3)] via-[var(--g2)] to-[var(--g0)] text-[color:var(--color-on-accent)] md:hidden"
             >
               <Bot className="h-6 w-6" />
             </button>
@@ -258,6 +265,12 @@ function TopBar({ name, role, canManage, platformOwner, alerts }: { name: string
         ) : null}
       </div>
       <div className="ml-auto flex items-center gap-2">
+        <button type="button" onClick={() => window.dispatchEvent(new Event("retain:log"))} className="v2-tap hidden h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold text-muted hover:text-ink xl:flex">
+          <Zap className="h-3.5 w-3.5 text-teal" /> Log today
+        </button>
+        <button type="button" onClick={() => window.dispatchEvent(new Event("retain:deal"))} className="v2-tap hidden h-9 items-center gap-1.5 rounded-lg bg-teal px-3.5 text-[13px] font-bold text-[color:var(--color-on-accent)] lg:flex">
+          <Plus className="h-3.5 w-3.5" /> Add deal
+        </button>
         <CarriersMenu />
         <ThemePopover />
         <Link to="/alerts" className="v2-icon-btn" aria-label="Alerts">

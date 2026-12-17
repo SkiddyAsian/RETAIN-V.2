@@ -7,6 +7,7 @@ export const NAV_META: Record<NavId, NavItem> = {
   home: { id: "home", to: "/", label: "Home", icon: Home, end: true },
   agency: { id: "agency", to: "/agency", label: "Agency HQ", icon: Crown },
   production: { id: "production", to: "/production", label: "Production", icon: TrendingUp, end: true },
+  pipeline: { id: "pipeline", to: "/pipeline", label: "Pipeline", icon: GitBranch, end: true },
   leaderboard: { id: "leaderboard", to: "/leaderboard", label: "Leaderboard", icon: Trophy, end: true },
   payouts: { id: "payouts", to: "/payouts", label: "Payouts", icon: CalendarClock },
   retention: { id: "retention", to: "/retention", label: "Retention", icon: Shield, end: true },
