@@ -52,11 +52,11 @@ To install the PWA, use the browser's install control after the production build
 - KPI cards: book persistency, lapse rate, count at risk, and saves (policies marked Reinstated).
 - CSV and Excel import. An Aetna policySummary file is detected from its header row. Any other report, including TruStage, uses a column-mapping wizard that can be saved as a named preset for that agent. Rows match on carrier + policy # + writing agent inside that agent's book only. A re-import updates status and paid-to date and logs changes such as Active to Lapsed. Those lapse changes are included in the daily alert. `public/demo-book.csv`, `public/aetna-sample.csv`, and `public/custom-report.csv` are fictional practice files.
 - My Carriers lists the carriers an agent is appointed with, with policy counts and a portal link marked verify. A carrier with no import in over 7 days shows a stale badge. The daily cron also sends "Upload fresh carrier reports" once a week when email is configured.
-- Follow-up texts use the friendly and firm templates. Placeholders are `{FirstName}`, `{AgentName}`, `{Carrier}`, `{Phone}`, and `{GraceDate}`. Every draft ends with `Reply STOP to opt out.` If `LLM_API_KEY` is set, the draft comes from the configured provider and falls back to the template when the call fails. The agent edits the text, then clicks Approve and send on that message. There is no send-all.
+- Follow-up texts use the friendly and firm templates. Placeholders are `{FirstName}`, `{AgentName}`, `{Carrier}`, `{Phone}`, and `{GraceDate}`. Every draft ends with `Reply STOP to opt out.` If an API key is set (`XAI_API_KEY` when `LLM_PROVIDER=xai`, otherwise `LLM_API_KEY`), the draft comes from the configured provider and falls back to the template when the call fails or the key is empty. The agent edits the text, then clicks Approve and send on that message. There is no send-all.
 - Twilio sends only after that approval. Each agent can store their own Account SID, auth token, and from-number. Tokens are encrypted with `TOKEN_ENCRYPTION_KEY`. If an agent has not connected a number, Retain uses the platform `TWILIO_*` variables. If neither is set, sending stays off and drafts still work.
 - Inbound STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, and QUIT opt that phone out for the agent who owns the number, clear consent, and block later sends. START or UNSTOP clears the opt-out and still requires consent to be recorded again. Every inbound and outbound message is logged.
 - The cron at 14:00 UTC flags Active policies whose paid-to date is past due, whose grace period has ended, or whose grace end is inside `GRACE_WARNING_DAYS`. It emails only the policies flagged for the first time that morning. Without an email key, the summary stays on the Alerts page. `POST /api/dev/run-alerts` runs the same job when `SEED_ENABLED=true`.
-- An assistant sits on every page for agents with an active subscription. It can answer questions about retention and Retain, and it can search this agent's book, summarize at-risk and pending policies, explain a flag, preview a CSV import, and propose a new policy, a note, or a follow-up draft. Every write shows a confirm card before it runs. Sending a text still uses Approve and send on that message. Chats are stored per agent. With no `LLM_API_KEY`, the panel says the assistant is not configured and offers a short guide instead of an error.
+- An assistant sits on every page for agents with an active subscription. It can answer questions about retention and Retain, and it can search this agent's book, summarize at-risk and pending policies, explain a flag, preview a CSV import, and propose a new policy, a note, or a follow-up draft. Every write shows a confirm card before it runs. Sending a text still uses Approve and send on that message. Chats are stored per agent. With no API key, the panel says the assistant is not configured and offers a short guide instead of an error. `LLM_PROVIDER=xai` uses Grok through `https://api.x.ai/v1/chat/completions`. The model defaults to `grok-3-mini`.
 - Teams have a manager and agents. A manager creates the team, shares an invite code (no email is sent), and can remove someone. Removing a person does not delete their book. Agents never see another agent's clients. Managers see team counts only: people, active seats, policies, at risk, pending, and lapsed. Billing stays $20 a month per person. A team does not add a shared seat.
 - Branding is a manager page. It sets the app name, agency label, logo (PNG, JPG, or WebP, 512KB), primary and accent colors, support email and phone, the sign-in link `/t/<slug>`, and the Powered by Retain line. The signed-in desk, assistant name, page title, and manifest use that brand. `{AgencyName}` in a follow-up template is replaced with the agency label. The demo team is Premium Palace, with Casey as manager and Jordan as an agent. Its sign-in is `/t/premium-palace` and the sample app name is Palace Desk.
 - The platform owner is separate from a team manager. Set `OWNER_EMAILS` to a comma-separated list. Do not commit a personal address. While `SEED_ENABLED=true`, the fictional demo account casey.mora@northwind.example is also an owner. Admin sits apart from the agent navigation and opens onto Overview, Accounts, Subscriptions, Free access, Managers, and Audit log. A comp unlocks the desk, assistant, texts, and alerts with no Stripe subscription. Revoking it, or passing the expiry, locks the app again and keeps their book. People invited by a comped manager still need their own subscription unless they are comped too. The manager view shows downline counts only, never client names. Grants, revokes, and role changes are stored in `admin_audit`.
@@ -78,10 +78,11 @@ Put secrets in `.dev.vars` locally and in Wrangler secrets for deploy. Do not co
 | `STRIPE_SECRET_KEY` | Stripe secret. Must start with `sk_test_`. |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret from `stripe listen` or the test webhook endpoint. |
 | `STRIPE_PRICE_ID` | Price id for the $20 monthly test price. |
-| `LLM_PROVIDER` | `openai`, `anthropic`, or `template`. Any OpenAI-compatible host works through `LLM_BASE_URL`. The same setting drives follow-up drafts and the assistant tool calls. |
-| `LLM_API_KEY` | Provider key. Empty means follow-up drafts use templates, and the assistant shows that it is not configured. |
-| `LLM_MODEL` | Model name. Default `gpt-4o-mini` for OpenAI. Used for drafts and the assistant. |
-| `LLM_BASE_URL` | Optional. Default `https://api.openai.com`. Used for OpenAI-compatible drafts and assistant tool calls. |
+| `LLM_PROVIDER` | `xai`, `openai`, `anthropic`, or `template`. `xai` uses the OpenAI-compatible chat API. Any other OpenAI-compatible host works through `LLM_BASE_URL`. The same setting drives follow-up drafts and the assistant tool calls. |
+| `XAI_API_KEY` | xAI API key. Used when `LLM_PROVIDER=xai`. Set it with `npx wrangler secret put XAI_API_KEY`. Do not put it in `wrangler.jsonc`. |
+| `LLM_API_KEY` | Provider key for OpenAI or Anthropic. When the provider is `xai` and `XAI_API_KEY` is unset, this key is used instead. Empty keys mean follow-up drafts use templates, and the assistant shows that it is not configured. |
+| `LLM_MODEL` | Model name. Default `grok-3-mini` for xAI and `gpt-4o-mini` for OpenAI. Used for drafts and the assistant. |
+| `LLM_BASE_URL` | Optional. Default `https://api.x.ai` for xAI and `https://api.openai.com` for OpenAI. Used for OpenAI-compatible drafts and assistant tool calls. |
 | `TWILIO_ACCOUNT_SID` | Platform account, used when an agent has not connected their own. |
 | `TWILIO_AUTH_TOKEN` | Platform auth token. |
 | `TWILIO_FROM_NUMBER` | Platform from-number, E.164. |
@@ -134,6 +135,7 @@ npx wrangler d1 migrations apply retain --remote
 npx wrangler secret put STRIPE_SECRET_KEY
 npx wrangler secret put STRIPE_WEBHOOK_SECRET
 npx wrangler secret put STRIPE_PRICE_ID
+npx wrangler secret put XAI_API_KEY
 npx wrangler secret put LLM_API_KEY
 npx wrangler secret put TWILIO_ACCOUNT_SID
 npx wrangler secret put TWILIO_AUTH_TOKEN
@@ -142,6 +144,8 @@ npx wrangler secret put TOKEN_ENCRYPTION_KEY
 npx wrangler secret put EMAIL_API_KEY
 npm run deploy
 ```
+
+`wrangler.jsonc` sets `LLM_PROVIDER=xai`, `LLM_BASE_URL=https://api.x.ai`, and `LLM_MODEL=grok-3-mini`. `npx wrangler secret put XAI_API_KEY` is the key that turns the assistant and follow-up drafts on. Leave `LLM_API_KEY` unset unless you want that older key as the fallback. With neither key, drafts stay on the templates and the assistant says it is not configured.
 
 Set `APP_URL` to the workers.dev or custom hostname. In the Stripe test dashboard, add the webhook endpoint `https://<host>/api/stripe/webhook` for the events listed above. Add the Twilio inbound webhook the same way.
 

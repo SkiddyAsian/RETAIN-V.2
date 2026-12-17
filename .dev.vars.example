@@ -19,12 +19,14 @@ APP_URL=http://127.0.0.1:43217
 # STRIPE_PRICE_ID=price_...
 
 # Swappable LLM for follow-up drafts and the in-app assistant.
-# Use openai, anthropic, or template. If the key is empty, drafts use templates
-# and the assistant shows that it is not configured.
-# LLM_PROVIDER=openai
+# Use xai, openai, anthropic, or template. xAI calls https://api.x.ai/v1/chat/completions.
+# Set XAI_API_KEY for xAI. LLM_API_KEY is the fallback when XAI_API_KEY is empty.
+# If neither key is set, drafts use templates and the assistant shows that it is not configured.
+# LLM_PROVIDER=xai
+# XAI_API_KEY=
 # LLM_API_KEY=
-# LLM_MODEL=gpt-4o-mini
-# LLM_BASE_URL=https://api.openai.com
+# LLM_MODEL=grok-3-mini
+# LLM_BASE_URL=https://api.x.ai
 
 # Platform Twilio number. Each agent can instead save their own credentials in Settings.
 # TWILIO_ACCOUNT_SID=

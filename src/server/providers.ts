@@ -2,6 +2,7 @@ import type { ToolSpec } from "../domain/assistant";
 import { fillTemplate, templateFor, type DraftKind, type DraftTone, type TemplateFacts } from "../domain/messaging";
 import { assertStripeTestKey } from "../domain/billing";
 import type { ChatTurn, ModelMessage } from "./assistant";
+import { llmDefaults } from "./env";
 
 export async function draftWithLlm(options: {
   provider: string;
@@ -29,7 +30,7 @@ export async function draftWithLlm(options: {
     const text =
       options.provider === "anthropic"
         ? await anthropic(options, prompt)
-        : await openaiCompatible(options, prompt);
+        : await openaiCompatible(openAiRequest(options), prompt);
     return { text: fillTemplate(text, options.facts), source: "llm" };
   } catch {
     return { text: template, source: "template" };
@@ -238,7 +239,19 @@ export async function chatWithTools(options: {
     throw new Error("The assistant model is not configured.");
   }
   if (options.provider === "anthropic") return anthropicTools(options);
-  return openaiTools(options);
+  // xai, openai, and any other OpenAI-compatible host share /v1/chat/completions.
+  return openaiTools(openAiRequest(options));
+}
+
+function openAiRequest<T extends { provider: string; model: string; baseUrl: string }>(options: T): T {
+  const provider = options.provider.trim().toLowerCase();
+  const defaults = llmDefaults(provider);
+  return {
+    ...options,
+    provider,
+    model: options.model.trim() || defaults.model,
+    baseUrl: (options.baseUrl.trim() || defaults.baseUrl).replace(/\/$/, ""),
+  };
 }
 
 async function openaiTools(options: {

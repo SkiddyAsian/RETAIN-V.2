@@ -11,6 +11,7 @@ export interface Env {
   LLM_MODEL?: string;
   LLM_API_KEY?: string;
   LLM_BASE_URL?: string;
+  XAI_API_KEY?: string;
   EMAIL_PROVIDER?: string;
   EMAIL_API_KEY?: string;
   EMAIL_FROM?: string;
@@ -54,8 +55,32 @@ export type AppConfig = {
   ownerEmails: string[];
 };
 
+export const XAI_DEFAULT_MODEL = "grok-3-mini";
+export const XAI_DEFAULT_BASE_URL = "https://api.x.ai";
+export const OPENAI_DEFAULT_MODEL = "gpt-4o-mini";
+export const OPENAI_DEFAULT_BASE_URL = "https://api.openai.com";
+
+export function llmDefaults(provider: string): { model: string; baseUrl: string } {
+  if (provider === "xai") return { model: XAI_DEFAULT_MODEL, baseUrl: XAI_DEFAULT_BASE_URL };
+  return { model: OPENAI_DEFAULT_MODEL, baseUrl: OPENAI_DEFAULT_BASE_URL };
+}
+
+export function readLlm(env: Env): { provider: string; model: string; apiKey: string; baseUrl: string } {
+  const provider = (env.LLM_PROVIDER?.trim() || "openai").toLowerCase();
+  const defaults = llmDefaults(provider);
+  const xaiKey = env.XAI_API_KEY?.trim() ?? "";
+  const llmKey = env.LLM_API_KEY?.trim() ?? "";
+  return {
+    provider,
+    model: env.LLM_MODEL?.trim() || defaults.model,
+    apiKey: provider === "xai" ? xaiKey || llmKey : llmKey,
+    baseUrl: (env.LLM_BASE_URL?.trim() || defaults.baseUrl).replace(/\/$/, ""),
+  };
+}
+
 export function readConfig(env: Env, requestUrl?: string): AppConfig {
   const origin = requestUrl ? new URL(requestUrl).origin : "";
+  const llm = readLlm(env);
   return {
     allowFreeTrial: env.ALLOW_FREE_TRIAL !== "false",
     freeTrialDays: positiveInt(env.FREE_TRIAL_DAYS, 14),
@@ -67,10 +92,10 @@ export function readConfig(env: Env, requestUrl?: string): AppConfig {
     stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET?.trim() ?? "",
     stripePriceId: env.STRIPE_PRICE_ID?.trim() ?? "",
     appUrl: (env.APP_URL?.trim() || origin).replace(/\/$/, ""),
-    llmProvider: (env.LLM_PROVIDER?.trim() || "openai").toLowerCase(),
-    llmModel: env.LLM_MODEL?.trim() || "gpt-4o-mini",
-    llmApiKey: env.LLM_API_KEY?.trim() ?? "",
-    llmBaseUrl: env.LLM_BASE_URL?.trim() || "https://api.openai.com",
+    llmProvider: llm.provider,
+    llmModel: llm.model,
+    llmApiKey: llm.apiKey,
+    llmBaseUrl: llm.baseUrl,
     emailProvider: (env.EMAIL_PROVIDER?.trim() || "resend").toLowerCase(),
     emailApiKey: env.EMAIL_API_KEY?.trim() ?? "",
     emailFrom: env.EMAIL_FROM?.trim() ?? "",
