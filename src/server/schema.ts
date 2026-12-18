@@ -737,3 +737,15 @@ CREATE TABLE va_work_order_comments (
 
 CREATE INDEX idx_va_comments_order ON va_work_order_comments(work_order_id, created_at);
 `.trim();
+
+/** Notes, onboarding percent, and sponsor for a recruit card. Idempotent. */
+export const RECRUIT_BOARD_SQL = `
+CREATE TABLE IF NOT EXISTS recruit_board (
+  recruit_id TEXT PRIMARY KEY,
+  notes TEXT NOT NULL DEFAULT '',
+  onboarding_percent REAL,
+  sponsor_name TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_recruit_board_recruit ON recruit_board(recruit_id);
+`.trim();

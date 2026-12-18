@@ -48,6 +48,11 @@ export function stageLabel(status: PipelineStatus): string {
   return status === "Issue Paid" ? "Issue paid" : status;
 }
 
+/** Policy pipeline scopes. Recruiting lives on Team, so Building is not a scope here. */
+export function pipelineScopeLabels(showDownline: boolean): string[] {
+  return showDownline ? ["My Policies", "My Downline"] : ["My Policies"];
+}
+
 /** Stage pills on the unified deal panel. Order is the on-screen order. */
 export const STAGE_FILTERS: { status: PipelineStatus | ""; label: string }[] = [
   { status: "", label: "All" },

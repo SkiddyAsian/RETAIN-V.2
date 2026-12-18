@@ -76,7 +76,7 @@ export function Shell2() {
   const rightSlots = mobile.slice(2);
   const badge = (id: NavId) => (id === "payouts" ? counts.payouts : id === "retention" ? counts.retention : id === "chargebacks" ? counts.chargebacks : id === "pipeline" ? counts.pipeline : 0) || 0;
   const stuck = counts.pipelineStuck || 0;
-  const board = location.pathname === "/pipeline" || location.pathname === "/admin/pipeline";
+  const board = location.pathname === "/pipeline" || location.pathname === "/admin/pipeline" || location.pathname === "/team";
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" });

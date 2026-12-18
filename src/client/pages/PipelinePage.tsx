@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Plus, Search, Star, X } from "lucide-react";
 import { useAuth } from "../auth";
 import { Notice } from "../components/Shell";
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
 import { ApiError, api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { formatDate } from "../../domain/values";
@@ -12,6 +10,7 @@ import {
   STAGE_FILTERS,
   boardSummary,
   carrierMix,
+  pipelineScopeLabels,
   cashflowSteps,
   checklistFor,
   coachTip,
@@ -70,23 +69,11 @@ type Desk = {
   policies: Policy[];
   teams?: { id: string; name: string }[];
 };
-type Recruit = { id: string; name: string; city: string; state: string; stage: string; daysInStage: number; progress: number; compLevel: number; ownerAgentId?: string };
-type BuildingAgent = { id: string; name: string; email: string; role: string; teamName: string; compLevel: number; viewOnly: boolean };
-type TreeNode = { id: string; name: string; role: string; depth: number; children: TreeNode[] };
-type Building = {
-  scope: "self" | "full" | "platform";
-  teams?: { id: string; name: string }[];
-  dashboard: { recruits: number; downline: number; stages: { stage: string; count: number }[] };
-  recruits: Recruit[];
-  agents: BuildingAgent[];
-  hierarchy: TreeNode;
-};
 type CrmTask = { id: string; title: string; policy_id: string | null; done_at: string | null };
 
 const frames = ["mtd", "ytd", "all"] as const;
 type Frame = (typeof frames)[number];
 const frameLabel: Record<Frame, string> = { mtd: "MTD", ytd: "YTD", all: "All time" };
-const stages = ["Outreach", "Studying", "Exam passed", "Contracting", "Training", "Active Agent"];
 const statusOrder: Status[] = ["Underwriting", "Approved", "Issue Paid", "Cancelled"];
 const nextStatus: Record<Status, Status[]> = {
   Underwriting: ["Approved", "Cancelled"],
@@ -94,7 +81,7 @@ const nextStatus: Record<Status, Status[]> = {
   "Issue Paid": ["Cancelled"],
   Cancelled: [],
 };
-type Section = "mine" | "downline" | "building";
+type Section = "mine" | "downline";
 
 export function PipelinePage() {
   return <PipelineDesk mode="personal" />;
@@ -111,9 +98,6 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   const [teamId, setTeamId] = useState("");
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
   const [desk, setDesk] = useState<Desk | null>(null);
-  const [building, setBuilding] = useState<Building | null>(null);
-  const [tab, setTab] = useState("dashboard");
-  const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [choice, setChoice] = useState<{ key: string; id: string } | null>(null);
   const [tasks, setTasks] = useState<CrmTask[]>([]);
@@ -127,17 +111,6 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
 
   useEffect(() => {
     const base = mode === "platform" ? "/api/admin/pipeline" : "/api/pipeline";
-    if (view === "building") {
-      const params = new URLSearchParams({ view: "building" });
-      if (teamId) params.set("teamId", teamId);
-      void api<Building>(`${base}?${params}`)
-        .then((result) => {
-          setBuilding(result);
-          if (result.teams) setTeams(result.teams);
-        })
-        .catch((caught) => setError(caught instanceof ApiError ? caught.message : "Could not load Building."));
-      return;
-    }
     const params = new URLSearchParams({ view, timeframe: frame });
     if (agentId) params.set("agentId", agentId);
     if (teamId) params.set("teamId", teamId);
@@ -151,7 +124,7 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   }, [view, frame, agentId, teamId, mode, revision]);
 
   useEffect(() => {
-    if (mode === "platform" || view === "building") return;
+    if (mode === "platform") return;
     void api<{ tasks: CrmTask[] }>("/api/crm")
       .then((result) => setTasks(result.tasks ?? []))
       .catch(() => setTasks([]));
@@ -165,8 +138,8 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   const cards = useMemo(() => stageCards(policies), [policies]);
   const mix = useMemo(() => carrierMix(policies), [policies]);
   const showRep = mode === "platform" || view === "downline";
-  const recruits = (building?.recruits ?? []).filter((recruit) => !agentId || recruit.ownerAgentId === agentId);
-  const roster = view === "building" ? building?.agents ?? [] : desk?.agents ?? [];
+  const roster = desk?.agents ?? [];
+  const scopes = pipelineScopeLabels(showDownline);
   const groups = statusOrder
     .map((item) => ({ status: item, rows: sortDeals(filtered.filter((row) => row.pipeline === item)) }))
     .filter((group) => group.rows.length);
@@ -178,15 +151,6 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
     : choice?.key === visibleKey
       ? ""
       : expandedDealId(visibleIds, "");
-
-  async function reloadBuilding() {
-    const base = mode === "platform" ? "/api/admin/pipeline" : "/api/pipeline";
-    const params = new URLSearchParams({ view: "building" });
-    if (teamId) params.set("teamId", teamId);
-    const result = await api<Building>(`${base}?${params}`);
-    setBuilding(result);
-    if (result.teams) setTeams(result.teams);
-  }
 
   async function move(row: Policy, pipeline: Status) {
     setError("");
@@ -218,15 +182,13 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
         <div>
           {mode === "platform" ? <p className="pp-kicker">Owner</p> : null}
           <h1>{mode === "platform" ? "Platform pipeline" : "Pipeline"}</h1>
-          <p className="pp-sub">{blurb(mode, view, building?.scope)}</p>
+          <p className="pp-sub">{blurb(mode, view)}</p>
         </div>
         <div className="pp-actions">
-          {view !== "building" ? (
-            <label className="pp-search">
-              <Search className="h-4 w-4 shrink-0" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search clients or carriers" aria-label="Search clients or carriers" />
-            </label>
-          ) : null}
+          <label className="pp-search">
+            <Search className="h-4 w-4 shrink-0" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search clients or carriers" aria-label="Search clients or carriers" />
+          </label>
           <button type="button" className="pp-add" onClick={() => window.dispatchEvent(new Event("retain:deal"))}>
             <Plus className="h-3.5 w-3.5" /> Add deal
           </button>
@@ -235,17 +197,29 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
 
       <div className="pp-tools">
         <div className="pp-seg" role="tablist" aria-label="Pipeline scope">
-          <button type="button" aria-pressed={view === "mine"} onClick={() => { setView("mine"); if (mode === "personal") setAgentId(""); setError(""); }}>My Policies</button>
-          {showDownline ? <button type="button" aria-pressed={view === "downline"} onClick={() => { setView("downline"); setError(""); }}>My Downline</button> : null}
-          <button type="button" aria-pressed={view === "building"} onClick={() => { setView("building"); setTab("dashboard"); setError(""); }}>Building</button>
+          {scopes.map((label) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={label === "My Downline" ? view === "downline" : view === "mine"}
+              onClick={() => {
+                if (label === "My Downline") {
+                  setView("downline");
+                  setError("");
+                  return;
+                }
+                setView("mine");
+                if (mode === "personal") setAgentId("");
+                setError("");
+              }}
+            >{label}</button>
+          ))}
         </div>
-        {view !== "building" ? (
-          <div className="pp-seg" aria-label="Timeframe">
-            {frames.map((item) => (
-              <button key={item} type="button" aria-pressed={frame === item} onClick={() => setFrame(item)}>{frameLabel[item]}</button>
-            ))}
-          </div>
-        ) : null}
+        <div className="pp-seg" aria-label="Timeframe">
+          {frames.map((item) => (
+            <button key={item} type="button" aria-pressed={frame === item} onClick={() => setFrame(item)}>{frameLabel[item]}</button>
+          ))}
+        </div>
       </div>
 
       {mode === "platform" ? (
@@ -262,23 +236,7 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
       ) : null}
       {error ? <Notice>{error}</Notice> : null}
 
-      {view === "building" ? (
-        <div className="pp-build">
-          <BuildingView
-            building={building}
-            tab={tab}
-            setTab={setTab}
-            recruits={recruits}
-            name={name}
-            setName={setName}
-            onAdd={() => {
-              void api("/api/pipeline/recruits", { method: "POST", body: JSON.stringify({ name, stage: "Outreach" }) })
-                .then(() => { setName(""); return reloadBuilding(); })
-                .catch((caught) => setError(caught instanceof ApiError ? caught.message : "Could not add that recruit."));
-            }}
-          />
-        </div>
-      ) : !desk ? (
+      {!desk ? (
         <p className="pp-quiet">Loading pipeline...</p>
       ) : (
         <>
@@ -557,101 +515,8 @@ function DealInspector({ policy, tasks, showRep, onMove, onToggle }: {
   );
 }
 
-function BuildingView({ building, tab, setTab, recruits, name, setName, onAdd }: {
-  building: Building | null;
-  tab: string;
-  setTab: (tab: string) => void;
-  recruits: Recruit[];
-  name: string;
-  setName: (name: string) => void;
-  onAdd: () => void;
-}) {
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {["dashboard", "pipeline", "agents", "hierarchy"].map((id) => (
-          <button key={id} type="button" className={`rounded-full px-3 py-1 text-sm capitalize ${tab === id ? "bg-ink text-paper" : "border border-line"}`} onClick={() => setTab(id)}>{id}</button>
-        ))}
-      </div>
-      <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); if (name.trim()) onAdd(); }}>
-        <Input placeholder="Add agent" value={name} onChange={(event) => setName(event.target.value)} />
-        <Button type="submit">Add agent</Button>
-      </form>
-      {tab === "dashboard" && building ? (
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <article className="rounded-2xl border border-line bg-card p-5">
-              <p className="text-xs uppercase tracking-wide text-muted">Recruits</p>
-              <p className="font-display text-5xl">{building.dashboard.recruits}</p>
-            </article>
-            <article className="rounded-2xl border border-line bg-card p-5">
-              <p className="text-xs uppercase tracking-wide text-muted">Downline</p>
-              <p className="font-display text-5xl">{building.dashboard.downline}</p>
-            </article>
-          </div>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {building.dashboard.stages.filter((stage) => stage.stage !== "Archived").map((stage) => (
-              <li key={stage.stage} className="flex items-center justify-between rounded-xl border border-line px-4 py-3 text-sm">
-                <span>{stage.stage}</span>
-                <span className="font-medium">{stage.count}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {tab === "pipeline" ? (
-        <div className="grid gap-3 md:grid-cols-3">
-          {stages.map((stage) => (
-            <section key={stage} className="rounded-2xl border border-line bg-card p-3">
-              <h3 className="text-sm font-medium">{stage}</h3>
-              {recruits.filter((recruit) => recruit.stage === stage).map((recruit) => (
-                <article key={recruit.id} className="mt-2 rounded-xl bg-paper p-2 text-sm">
-                  <p className="font-medium">{recruit.name}</p>
-                  <p className="text-xs text-muted">{recruit.city} {recruit.state} · {recruit.daysInStage} days · {Math.round(recruit.progress * 100)}%</p>
-                </article>
-              ))}
-            </section>
-          ))}
-        </div>
-      ) : null}
-      {tab === "agents" ? (
-        <ul className="space-y-2 text-sm">
-          {(building?.agents ?? []).map((person) => (
-            <li key={person.id} className="rounded-xl border border-line px-3 py-2">
-              <span className="font-medium">{person.name}</span>
-              <span className="text-muted"> · {person.role} · {person.teamName || "No team"} · {person.compLevel}%{person.viewOnly ? " · view only" : ""}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {tab === "hierarchy" && building ? (
-        <div className="rounded-2xl border border-line bg-card p-4">
-          <Tree node={building.hierarchy} />
-        </div>
-      ) : null}
-      <p className="text-xs uppercase tracking-wide text-muted">
-        {building?.scope === "platform" ? "Everyone on the platform · view only" : building?.scope === "full" ? "Your downline · view only" : "Your recruits"}
-      </p>
-    </div>
-  );
-}
-
-function Tree({ node }: { node: TreeNode }) {
-  return (
-    <div className="text-sm" style={{ marginLeft: node.depth ? 16 : 0 }}>
-      <p className="py-1"><span className="font-medium">{node.name}</span> <span className="text-xs text-muted">{node.role}</span></p>
-      {node.children.map((child) => <Tree key={child.id} node={child} />)}
-    </div>
-  );
-}
-
-function blurb(mode: "personal" | "platform", view: Section, scope: Building["scope"] | undefined) {
-  if (mode === "platform" && view !== "building") return "Every agent and team on Retain. Every deal from underwriting to issue paid.";
+function blurb(mode: "personal" | "platform", view: Section) {
+  if (mode === "platform") return "Every agent and team on Retain. Every deal from underwriting to issue paid.";
   if (view === "downline") return "Every life insurance policy in your downline, from underwriting to issue paid.";
-  if (view === "building") {
-    if (scope === "platform" || mode === "platform") return "Every recruit and nested team on the platform.";
-    if (scope === "full") return "Your full downline, including nested teams.";
-    return "Your own recruits.";
-  }
   return "Your life insurance policies, from submission to issue paid.";
 }
