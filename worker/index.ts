@@ -67,12 +67,13 @@ import { cleanMapping, cleanStatusMap, commitCarrierImport, listImportPresets, p
 import { acceptOwnerInvite, createOwnerInvite, getOwnerInvite, listOwnerInvites, previewOwnerInvite, revokeOwnerInvite } from "../src/server/owner-invites";
 import { timeframeRange, type Timeframe } from "../src/domain/pipeline";
 import { agencyPolicies, agencySummary, endOfDay, listRecruits, pipelineDesk, saveOwnRecruit, saveRecruit } from "../src/server/agency";
+import { agentPipeline, savePipelineCard, teamHierarchy, teamScope } from "../src/server/team-board";
 import { myPipeline, pipelineNavCounts, platformDesk } from "../src/server/my-pipeline";
 import { readSettings, saveSettings } from "../src/server/settings";
 import { changeOwnPassword, updateOwnProfile } from "../src/server/self-account";
 import { addCatalogProduct, addExpense, attention, listCatalog, listDeals, markIssuePaid, setGoal, submitDeal, tracker, updateDeal, upsertKpi, ensureCatalog } from "../src/server/desk";
 import { addContact, addTask, crmBoard, leaderboard, licenseTable, listDirectory as listCarrierDirectory, listWorksheets, saveWorksheet, toggleTask, updateDirectory, updateLicenseRow } from "../src/server/workspace";
-import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
 import {
   consumeEmailVerification,
   emailVerificationActive,
@@ -1024,6 +1025,53 @@ authed.get("/agency/policies", async (c) => {
       today: new Date().toISOString().slice(0, 10),
     }),
   });
+});
+
+authed.get("/team/hierarchy", async (c) => {
+  const url = new URL(c.req.url);
+  const config = readConfig(c.env, c.req.url);
+  const agent = c.get("agent");
+  return c.json(await teamHierarchy(c.get("sql"), agent.id, teamScope(url.searchParams.get("scope")), localToday(), isPlatformOwner(agent.email, config)));
+});
+
+authed.get("/team/pipeline", async (c) => {
+  const url = new URL(c.req.url);
+  const config = readConfig(c.env, c.req.url);
+  const agent = c.get("agent");
+  return c.json(await agentPipeline(c.get("sql"), agent.id, teamScope(url.searchParams.get("scope")), localToday(), isPlatformOwner(agent.email, config)));
+});
+
+authed.post("/team/pipeline", async (c) => {
+  const body = await readJson(c);
+  const config = readConfig(c.env, c.req.url);
+  const agent = c.get("agent");
+  const id = await savePipelineCard(c.get("sql"), agent.id, {
+    name: body.name === undefined ? undefined : String(body.name),
+    city: body.city === undefined ? undefined : String(body.city),
+    state: body.state === undefined ? undefined : String(body.state),
+    stage: body.stage === undefined ? undefined : String(body.stage),
+    onboardingPercent: body.onboardingPercent === undefined || body.onboardingPercent === "" ? undefined : body.onboardingPercent === null ? null : Number(body.onboardingPercent),
+    notes: body.notes === undefined ? undefined : String(body.notes),
+    sponsor: body.sponsor === undefined ? undefined : String(body.sponsor),
+  }, new Date().toISOString(), isPlatformOwner(agent.email, config));
+  return c.json({ id }, 201);
+});
+
+authed.patch("/team/pipeline/:id", async (c) => {
+  const body = await readJson(c);
+  const config = readConfig(c.env, c.req.url);
+  const agent = c.get("agent");
+  const id = await savePipelineCard(c.get("sql"), agent.id, {
+    id: c.req.param("id"),
+    name: body.name === undefined ? undefined : String(body.name),
+    city: body.city === undefined ? undefined : String(body.city),
+    state: body.state === undefined ? undefined : String(body.state),
+    stage: body.stage === undefined ? undefined : String(body.stage),
+    onboardingPercent: body.onboardingPercent === undefined ? undefined : body.onboardingPercent === null || body.onboardingPercent === "" ? null : Number(body.onboardingPercent),
+    notes: body.notes === undefined ? undefined : String(body.notes),
+    sponsor: body.sponsor === undefined ? undefined : String(body.sponsor),
+  }, new Date().toISOString(), isPlatformOwner(agent.email, config));
+  return c.json({ id });
 });
 
 authed.post("/pipeline/recruits", async (c) => {
@@ -2265,6 +2313,7 @@ async function ensureSchema(env: Env) {
         .join(";"),
     );
   }
+  await runSql(env, RECRUIT_BOARD_SQL);
   const controls = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'").first();
   if (!controls) {
     const columns = await env.DB.prepare("PRAGMA table_info(agents)").all<{ name: string }>();

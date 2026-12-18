@@ -6,6 +6,7 @@ import { Input } from "../components/ui/input";
 import { ApiError, api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { Trend } from "./HomePage";
+import { BuildingView, HierarchyView } from "./TeamDesk";
 import type { Game, Goal, Metrics, PayoutTotals, Week } from "./types";
 import { Bar, Card, Empty, METRIC_LABEL, PageHead, Pill, Ring, Stat, day, goalValue, money, pct, useApi } from "./ui";
 
@@ -120,8 +121,25 @@ function CompEditor({ data, onSaved }: { data: Progress; onSaved: () => void }) 
 }
 
 type TeamRow = { id: string; name: string; role: string; you: boolean; compLevel: number; level: number; rank: string; streak: number; monthPremium: number; monthDeals: number; closeRate: number | null; goal: number; goalPercent: number; pace: string; lastActive: string | null; chargebackRisk: string };
+type TeamTab = "hierarchy" | "building" | "roster";
 
 export function TeamPage() {
+  const [tab, setTab] = useState<TeamTab>("hierarchy");
+  return (
+    <div className="tm-desk" data-testid="team-desk">
+      <div className="pp-seg tm-tabs" role="tablist" aria-label="Team sections">
+        <button type="button" aria-pressed={tab === "hierarchy"} onClick={() => setTab("hierarchy")}>Hierarchy</button>
+        <button type="button" aria-pressed={tab === "building"} onClick={() => setTab("building")}>Building</button>
+        <button type="button" aria-pressed={tab === "roster"} onClick={() => setTab("roster")}>Roster</button>
+      </div>
+      {tab === "hierarchy" ? <HierarchyView /> : null}
+      {tab === "building" ? <BuildingView /> : null}
+      {tab === "roster" ? <TeamRoster /> : null}
+    </div>
+  );
+}
+
+function TeamRoster() {
   const { data, error } = useApi<{ rows: TeamRow[] }>("/api/v2/team");
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <div className="h-64 animate-pulse rounded-3xl border border-line bg-card" />;
