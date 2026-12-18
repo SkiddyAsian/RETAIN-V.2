@@ -219,6 +219,28 @@ function descendantIds(teams: { id: string; parent_team_id: string | null }[], r
   return ids;
 }
 
+/** Sidebar badge: active policies, and underwriting or approved deals sitting 14 days or more. */
+export async function pipelineNavCounts(sql: Sql, agentId: string, today: string): Promise<{ active: number; stuck: number }> {
+  const rows = await sql.all<{ pipeline_status: string; sold_date: string | null; approved_at: string | null; issue_paid_at: string | null; created_at: string }>(
+    "SELECT pipeline_status, sold_date, approved_at, issue_paid_at, created_at FROM policies WHERE agent_id = ?",
+    [agentId],
+  );
+  let active = 0;
+  let stuck = 0;
+  for (const row of rows) {
+    const pipeline = (STATUSES as readonly string[]).includes(row.pipeline_status) ? row.pipeline_status : "Underwriting";
+    if (pipeline === "Cancelled") continue;
+    active += 1;
+    const started = pipeline === "Approved"
+      ? row.approved_at || row.sold_date || row.created_at
+      : pipeline === "Issue Paid"
+        ? row.issue_paid_at || row.approved_at || row.sold_date || row.created_at
+        : row.sold_date || row.created_at;
+    if ((pipeline === "Underwriting" || pipeline === "Approved") && daysBetween(started.slice(0, 10), today) >= 14) stuck += 1;
+  }
+  return { active, stuck };
+}
+
 function teamTree(teams: { id: string; name: string; parent_team_id: string | null }[], people: Person[], parentId: string | null, depth: number): { id: string; name: string; depth: number; people: string[]; children: ReturnType<typeof teamTree> }[] {
   return teams
     .filter((team) => (team.parent_team_id ?? null) === parentId)

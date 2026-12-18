@@ -1,12 +1,29 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Plus, Search, Star, X } from "lucide-react";
 import { useAuth } from "../auth";
 import { Notice } from "../components/Shell";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { ApiError, api } from "../lib/api";
-import { formatMoney, formatPremium, missingPremiumLabel } from "../../domain/values";
+import { cn } from "../lib/cn";
+import { formatDate } from "../../domain/values";
+import type { PipelineStatus } from "../../domain/pipeline";
+import {
+  boardSummary,
+  carrierMix,
+  cashflowSteps,
+  checklistFor,
+  coachTip,
+  coverageLabel,
+  dealNeedsAttention,
+  formatBoardMoney,
+  initials,
+  monthlyPremium,
+  stageCards,
+  type FlowStep,
+} from "../../domain/pipelineBoard";
 
-type Status = "Underwriting" | "Approved" | "Issue Paid" | "Cancelled";
+type Status = PipelineStatus;
 type Policy = {
   id: string;
   agentId: string;
@@ -59,9 +76,13 @@ type Building = {
   agents: BuildingAgent[];
   hierarchy: TreeNode;
 };
+type CrmTask = { id: string; title: string; policy_id: string | null; done_at: string | null };
 
-const frames = ["today", "yesterday", "wtd", "mtd", "last30", "ytd", "lastWeek", "lastMonth", "all", "custom"] as const;
+const frames = ["mtd", "ytd", "all"] as const;
+type Frame = (typeof frames)[number];
+const frameLabel: Record<Frame, string> = { mtd: "MTD", ytd: "YTD", all: "All time" };
 const stages = ["Outreach", "Studying", "Exam passed", "Contracting", "Training", "Active Agent"];
+const statusOrder: Status[] = ["Underwriting", "Approved", "Issue Paid", "Cancelled"];
 const nextStatus: Record<Status, Status[]> = {
   Underwriting: ["Approved", "Cancelled"],
   Approved: ["Issue Paid", "Cancelled"],
@@ -78,10 +99,9 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   const { agent } = useAuth();
   const showDownline = mode === "platform" || Boolean(agent?.platformOwner || agent?.teamRole === "manager");
   const [view, setView] = useState<Section>("mine");
-  const [frame, setFrame] = useState<(typeof frames)[number]>(mode === "platform" ? "all" : "mtd");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [frame, setFrame] = useState<Frame>(mode === "platform" ? "all" : "mtd");
   const [status, setStatus] = useState<Status | "">("");
+  const [query, setQuery] = useState("");
   const [agentId, setAgentId] = useState("");
   const [teamId, setTeamId] = useState("");
   const [teams, setTeams] = useState<{ id: string; name: string }[]>([]);
@@ -90,6 +110,15 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   const [tab, setTab] = useState("dashboard");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [tasks, setTasks] = useState<CrmTask[]>([]);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setRevision((value) => value + 1);
+    window.addEventListener("retain:refresh", bump);
+    return () => window.removeEventListener("retain:refresh", bump);
+  }, []);
 
   useEffect(() => {
     const base = mode === "platform" ? "/api/admin/pipeline" : "/api/pipeline";
@@ -104,25 +133,50 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
         .catch((caught) => setError(caught instanceof ApiError ? caught.message : "Could not load Building."));
       return;
     }
-    const params = new URLSearchParams({ view, timeframe: frame, from, to });
+    const params = new URLSearchParams({ view, timeframe: frame });
     if (agentId) params.set("agentId", agentId);
     if (teamId) params.set("teamId", teamId);
     void api<Desk>(`${base}?${params}`)
       .then((result) => {
         setDesk(result);
         if (result.teams) setTeams(result.teams);
+        setError("");
       })
       .catch((caught) => setError(caught instanceof ApiError ? caught.message : "Could not load My Pipeline."));
-  }, [view, frame, from, to, agentId, teamId, mode]);
+  }, [view, frame, agentId, teamId, mode, revision]);
 
-  const policies = (desk?.policies ?? []).filter((row) => !status || row.pipeline === status);
-  const maxBar = Math.max(...(desk?.series.map((point) => point.premium) ?? [1]), 1);
+  useEffect(() => {
+    if (mode === "platform" || view === "building") return;
+    void api<{ tasks: CrmTask[] }>("/api/crm")
+      .then((result) => setTasks(result.tasks ?? []))
+      .catch(() => setTasks([]));
+  }, [mode, view, revision]);
+
+  const policies = desk?.policies ?? [];
+  const needle = query.trim().toLowerCase();
+  const searched = policies.filter((row) => !needle || `${row.clientName} ${row.carrier} ${row.product} ${row.policyNumber} ${row.agentName}`.toLowerCase().includes(needle));
+  const filtered = searched.filter((row) => !status || row.pipeline === status);
+  const filteredKey = filtered.map((row) => row.id).join("|");
+  useEffect(() => {
+    if (!filtered.length) {
+      setSelectedId("");
+      return;
+    }
+    setSelectedId((current) => (filtered.some((row) => row.id === current) ? current : (filtered.find((row) => dealNeedsAttention(row)) ?? filtered[0])!.id));
+  }, [filteredKey]);
+
+  const selected = filtered.find((row) => row.id === selectedId) ?? null;
+  const summary = useMemo(() => boardSummary(policies), [policies]);
+  const cards = useMemo(() => stageCards(policies), [policies]);
+  const mix = useMemo(() => carrierMix(policies), [policies]);
   const showRep = mode === "platform" || view === "downline";
   const recruits = (building?.recruits ?? []).filter((recruit) => !agentId || recruit.ownerAgentId === agentId);
-  const buildingAgents = building?.agents ?? [];
-  const roster = view === "building" ? buildingAgents : desk?.agents ?? [];
+  const roster = view === "building" ? building?.agents ?? [] : desk?.agents ?? [];
+  const groups = statusOrder
+    .map((item) => ({ status: item, rows: sortDeals(filtered.filter((row) => row.pipeline === item)) }))
+    .filter((group) => group.rows.length);
 
-  async function reload() {
+  async function reloadBuilding() {
     const base = mode === "platform" ? "/api/admin/pipeline" : "/api/pipeline";
     const params = new URLSearchParams({ view: "building" });
     if (teamId) params.set("teamId", teamId);
@@ -132,161 +186,348 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   }
 
   async function move(row: Policy, pipeline: Status) {
-    await api(`/api/deals/${row.id}`, { method: "PATCH", body: JSON.stringify({ pipeline }) });
-    const base = mode === "platform" ? "/api/admin/pipeline" : "/api/pipeline";
-    const params = new URLSearchParams({ view, timeframe: frame, from, to });
-    if (agentId) params.set("agentId", agentId);
-    if (teamId) params.set("teamId", teamId);
-    setDesk(await api<Desk>(`${base}?${params}`));
+    setError("");
+    try {
+      await api(`/api/deals/${row.id}`, { method: "PATCH", body: JSON.stringify({ pipeline }) });
+      setRevision((value) => value + 1);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Could not update that policy.");
+    }
+  }
+
+  async function toggleTask(id: string) {
+    setError("");
+    try {
+      await api(`/api/crm/tasks/${id}/toggle`, { method: "POST" });
+      setRevision((value) => value + 1);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Could not update that step.");
+    }
+  }
+
+  function pickStatus(next: Status) {
+    setStatus((current) => (current === next ? "" : next));
   }
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <div className="pp-deck" data-testid="pipeline-deck">
+      <header className="pp-top">
         <div>
-          {mode === "platform" ? <p className="text-xs uppercase tracking-[0.18em] text-muted">Owner</p> : null}
-          <h1 className="font-display text-4xl">{mode === "platform" ? "Platform pipeline" : "My Pipeline"}</h1>
-          <p className="mt-2 max-w-2xl text-base text-muted">{blurb(mode, view, building?.scope)}</p>
+          {mode === "platform" ? <p className="pp-kicker">Owner</p> : null}
+          <h1>{mode === "platform" ? "Platform pipeline" : "Pipeline"}</h1>
+          <p className="pp-sub">{blurb(mode, view, building?.scope)}</p>
         </div>
-        <div className="inline-flex rounded-full border border-line p-1">
-          <button type="button" className={segment(view === "mine")} onClick={() => { setView("mine"); if (mode === "personal") setAgentId(""); setError(""); }}>My Policies</button>
-          {showDownline ? <button type="button" className={segment(view === "downline")} onClick={() => { setView("downline"); setError(""); }}>My Downline</button> : null}
-          <button type="button" className={segment(view === "building")} onClick={() => { setView("building"); setTab("dashboard"); setError(""); }}>Building</button>
+        <div className="pp-actions">
+          {view !== "building" ? (
+            <label className="pp-search">
+              <Search className="h-4 w-4 shrink-0" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search clients or carriers" aria-label="Search clients or carriers" />
+            </label>
+          ) : null}
+          <button type="button" className="pp-add" onClick={() => window.dispatchEvent(new Event("retain:deal"))}>
+            <Plus className="h-3.5 w-3.5" /> Add deal
+          </button>
         </div>
       </header>
-      {error ? <Notice>{error}</Notice> : null}
+
+      <div className="pp-tools">
+        <div className="pp-seg" role="tablist" aria-label="Pipeline scope">
+          <button type="button" aria-pressed={view === "mine"} onClick={() => { setView("mine"); if (mode === "personal") setAgentId(""); setError(""); }}>My Policies</button>
+          {showDownline ? <button type="button" aria-pressed={view === "downline"} onClick={() => { setView("downline"); setError(""); }}>My Downline</button> : null}
+          <button type="button" aria-pressed={view === "building"} onClick={() => { setView("building"); setTab("dashboard"); setError(""); }}>Building</button>
+        </div>
+        {view !== "building" ? (
+          <div className="pp-seg" aria-label="Timeframe">
+            {frames.map((item) => (
+              <button key={item} type="button" aria-pressed={frame === item} onClick={() => setFrame(item)}>{frameLabel[item]}</button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
       {mode === "platform" ? (
-        <div className="flex flex-wrap gap-2">
-          <select aria-label="Team" className="h-10 rounded-lg border border-line bg-card px-3 text-sm" value={teamId} onChange={(event) => { setTeamId(event.target.value); setAgentId(""); }}>
+        <div className="pp-filters">
+          <select aria-label="Team" value={teamId} onChange={(event) => { setTeamId(event.target.value); setAgentId(""); }}>
             <option value="">All teams</option>
             {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
           </select>
-          <select aria-label="Agent" className="h-10 rounded-lg border border-line bg-card px-3 text-sm" value={agentId} onChange={(event) => setAgentId(event.target.value)}>
+          <select aria-label="Agent" value={agentId} onChange={(event) => setAgentId(event.target.value)}>
             <option value="">All agents</option>
             {roster.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
           </select>
         </div>
       ) : null}
+      {error ? <Notice>{error}</Notice> : null}
+
       {view === "building" ? (
-        <BuildingView
-          building={building}
-          tab={tab}
-          setTab={setTab}
-          recruits={recruits}
-          name={name}
-          setName={setName}
-          onAdd={() => {
-            void api("/api/pipeline/recruits", { method: "POST", body: JSON.stringify({ name, stage: "Outreach" }) })
-              .then(() => { setName(""); return reload(); })
-              .catch((caught) => setError(caught instanceof ApiError ? caught.message : "Could not add that recruit."));
-          }}
-        />
+        <div className="pp-build">
+          <BuildingView
+            building={building}
+            tab={tab}
+            setTab={setTab}
+            recruits={recruits}
+            name={name}
+            setName={setName}
+            onAdd={() => {
+              void api("/api/pipeline/recruits", { method: "POST", body: JSON.stringify({ name, stage: "Outreach" }) })
+                .then(() => { setName(""); return reloadBuilding(); })
+                .catch((caught) => setError(caught instanceof ApiError ? caught.message : "Could not add that recruit."));
+            }}
+          />
+        </div>
+      ) : !desk ? (
+        <p className="pp-quiet">Loading pipeline...</p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            {frames.map((item) => (
-              <button key={item} type="button" className={`rounded-full px-2 py-1 text-xs uppercase ${frame === item ? "bg-teal text-[color:var(--color-on-accent,#0a0a0a)]" : "border border-line"}`} onClick={() => setFrame(item)}>{item}</button>
-            ))}
-            {frame === "custom" ? (
-              <>
-                <Input type="date" aria-label="From" value={from} onChange={(event) => setFrom(event.target.value)} />
-                <Input type="date" aria-label="To" value={to} onChange={(event) => setTo(event.target.value)} />
-              </>
-            ) : null}
-          </div>
-          {desk ? (
-            <>
-              <section className="rounded-2xl border border-line bg-card p-5">
-                <p className="text-xs uppercase tracking-wide text-muted">Premium in the pipeline</p>
-                <p className="font-display text-5xl">{formatMoney(desk.summary.premium)}</p>
-                <p className="mt-2 text-sm text-muted">{desk.summary.deals} active deals · average {formatMoney(desk.summary.averagePremium)}{missingPremiumLabel(desk.summary.missingPremium) ? ` · ${missingPremiumLabel(desk.summary.missingPremium)}` : ""}</p>
-              </section>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {desk.summary.byStatus.map((item) => (
-                  <button key={item.status} type="button" className={`rounded-2xl border p-4 text-left ${status === item.status ? "border-teal bg-teal/10" : "border-line bg-card"}`} onClick={() => setStatus((current) => current === item.status ? "" : item.status)}>
-                    <p className="text-xs uppercase tracking-wide text-muted">{item.status}</p>
-                    <p className="mt-2 font-display text-3xl">{item.count}</p>
-                    <p className="text-sm text-muted">{formatMoney(item.premium)}</p>
-                  </button>
+          <section className="pp-overview">
+            <div className="pp-kpis">
+              <article className="pp-kpi"><small>Total pipeline AP</small><b>{formatBoardMoney(summary.premium)}</b></article>
+              <article className="pp-kpi"><small>Active deals</small><b>{summary.deals}</b></article>
+              <article className="pp-kpi"><small>Avg monthly premium</small><b>{formatBoardMoney(summary.averageMonthly)}<span className="unit">/mo</span></b></article>
+              <article className="pp-kpi"><small>Issue paid{frame === "all" ? "" : ` ${frameLabel[frame]}`}</small><b>{formatBoardMoney(summary.issuePaid)}</b></article>
+            </div>
+            <CarrierMix rows={mix.rows} missing={mix.missing} />
+          </section>
+
+          <section className="pp-stages" aria-label="Stage totals">
+            <div className="pp-stages-head">
+              <b>AP money flow</b>
+              <span>Annual premium by stage, {frameLabel[frame]}</span>
+            </div>
+            <div className="pp-flow-row">
+              {cards.filter((card) => card.status !== "Cancelled").map((card) => (
+                <button
+                  key={card.status}
+                  type="button"
+                  className={cn("pp-stage", card.status === "Underwriting" ? "s1" : card.status === "Approved" ? "s2" : "s3", status === card.status && "on")}
+                  aria-pressed={status === card.status}
+                  title={card.hint ?? undefined}
+                  data-testid={`stage-${card.status}`}
+                  onClick={() => pickStatus(card.status)}
+                >
+                  <span className="lab">{card.status}</span>
+                  <span className="amt">{formatBoardMoney(card.premium)} <small>AP</small></span>
+                  <span className="sub"><span>{card.count} {card.count === 1 ? "deal" : "deals"}</span>{card.chip ? <span className="pp-chip">{card.chip}</span> : null}</span>
+                </button>
+              ))}
+              {cards.filter((card) => card.status === "Cancelled").map((card) => (
+                <button key={card.status} type="button" className={cn("pp-lost", status === card.status && "on")} aria-pressed={status === card.status} title={card.hint ?? undefined} data-testid="stage-Cancelled" onClick={() => pickStatus(card.status)}>
+                  <span className="lab">Cancelled</span>
+                  <span className="amt">{formatBoardMoney(card.premium)} <small>AP</small></span>
+                  <span className="sub">{card.count} {card.count === 1 ? "deal" : "deals"}{card.chip ? ` · ${card.chip.toLowerCase()}` : ""}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {view === "downline" && desk.agents.length ? (
+            <div className="pp-agents">
+              <table>
+                <thead>
+                  <tr>{["Agent", "Submitted", "Underwriting", "Approved", "Issue paid", "Cancelled", "Premium"].map((label) => <th key={label}>{label}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {desk.agents.map((person) => (
+                    <tr key={person.id} className={cn(agentId === person.id && "on")} onClick={() => setAgentId(person.id)}>
+                      <td>{person.name}</td>
+                      <td>{person.submitted}</td>
+                      <td>{person.underwriting}</td>
+                      <td>{person.approved}</td>
+                      <td>{person.issuePaid}</td>
+                      <td>{person.cancelled}</td>
+                      <td>{formatBoardMoney(person.premium)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
+          <div className="pp-work">
+            <section className="pp-list" aria-label="Deal feed">
+              <div className="pp-list-head">
+                <div className="row">
+                  <span className="pp-count">{filtered.length === policies.length ? `${policies.length} ${policies.length === 1 ? "deal" : "deals"}` : `Showing ${filtered.length} of ${policies.length}`}</span>
+                  {view === "downline" && mode === "personal" ? (
+                    <select aria-label="Filter by agent" value={agentId} onChange={(event) => setAgentId(event.target.value)}>
+                      <option value="">All agents</option>
+                      {desk.agents.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                    </select>
+                  ) : null}
+                </div>
+                <div className="pp-pills">
+                  <button type="button" className={cn("pp-pill", status === "" && "on")} onClick={() => setStatus("")}>All<em>{policies.length}</em></button>
+                  {cards.map((card) => (
+                    <button key={card.status} type="button" className={cn("pp-pill", status === card.status && "on")} onClick={() => pickStatus(card.status)}>
+                      {card.status === "Issue Paid" ? "Issue paid" : card.status}<em>{card.count}</em>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="pp-feed" data-testid="deal-feed">
+                {groups.length === 0 ? <p className="pp-quiet">{policies.length === 0 ? "No policies in this window." : "No policies match this search."}</p> : null}
+                {groups.map((group) => (
+                  <div key={group.status}>
+                    <div className="pp-gl">{group.status}</div>
+                    {group.rows.map((row) => (
+                      <button key={row.id} type="button" className={cn("pp-deal", selectedId === row.id && "on")} onClick={() => setSelectedId(row.id)} aria-pressed={selectedId === row.id}>
+                        <span className="pp-av">{initials(row.clientName)}</span>
+                        <span className="pp-who">
+                          <b>{row.clientName}</b>
+                          <span>{[row.carrier || "Carrier not set", coverageLabel(row.product)].join(" · ")}{showRep ? ` · ${row.agentName}` : ""}</span>
+                        </span>
+                        <span className="pp-money">
+                          <b>{monthlyLabel(row.annualPremium)}</b>
+                          <span className={cn(dealNeedsAttention(row) && "warn")}>{dealNeedsAttention(row) ? `${row.daysInStatus} days · Needs attention` : `${formatBoardMoney(row.annualPremium)} AP · ${row.daysInStatus} days`}</span>
+                        </span>
+                        <Cashflow policy={row} compact />
+                      </button>
+                    ))}
+                  </div>
                 ))}
               </div>
-              <div className="flex h-28 items-end gap-1" aria-label="Premium by day">
-                {desk.series.map((point) => <div key={point.day} title={`${point.day} ${formatMoney(point.premium)}`} className="flex-1 rounded-t bg-teal" style={{ height: `${point.premium ? Math.max(8, (point.premium / maxBar) * 100) : 2}%` }} />)}
-              </div>
-              {view === "mine" && desk.attention.length ? (
-                <section className="rounded-2xl border border-copper/40 bg-copper/10 p-4">
-                  <h2 className="font-display text-2xl">Needs attention</h2>
-                  <ul className="mt-2 space-y-1 text-sm">
-                    {desk.attention.map((row) => <li key={row.id}>{row.clientName} · approved {row.daysInStatus} days · {formatPremium(row.annualPremium)} still unpaid</li>)}
-                  </ul>
-                </section>
-              ) : null}
-              {view === "downline" ? (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="font-display text-2xl">By agent</h2>
-                    {mode === "personal" ? (
-                      <label className="text-sm text-muted">Agent
-                        <select className="ml-2 h-10 rounded-lg border border-line bg-card px-3 text-ink" aria-label="Filter by agent" value={agentId} onChange={(event) => setAgentId(event.target.value)}>
-                          <option value="">All agents</option>
-                          {desk.agents.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                        </select>
-                      </label>
-                    ) : null}
-                  </div>
-                  <div className="overflow-x-auto rounded-2xl border border-line">
-                    <table className="v2-table w-full min-w-[760px] text-left text-sm">
-                      <thead className="text-xs uppercase text-muted"><tr>{["Agent", "Submitted", "Underwriting", "Approved", "Issue paid", "Cancelled", "Premium"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead>
-                      <tbody>
-                        {desk.agents.map((person) => (
-                          <tr key={person.id} className="cursor-pointer border-t border-line" onClick={() => setAgentId(person.id)}>
-                            <td className="px-3 py-3 font-medium">{person.name}</td>
-                            <td>{person.submitted}</td>
-                            <td>{person.underwriting}</td>
-                            <td>{person.approved}</td>
-                            <td>{person.issuePaid}</td>
-                            <td>{person.cancelled}</td>
-                            <td>{formatMoney(person.premium)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ) : null}
-              <div className="overflow-x-auto rounded-2xl border border-line">
-                <table className="v2-table w-full min-w-[980px] text-left text-sm">
-                  <thead className="text-xs uppercase text-muted"><tr>{["Sold", ...(showRep ? ["Rep"] : []), "Client", "Premium", "Carrier", "Status", "Days", ""].map((label) => <th key={label || "actions"} className="px-3 py-3">{label}</th>)}</tr></thead>
-                  <tbody>
-                    {policies.length === 0 ? <tr><td className="px-3 py-4 text-muted" colSpan={8}>No policies in this window.</td></tr> : null}
-                    {policies.map((row) => (
-                      <tr key={row.id} className="border-t border-line">
-                        <td className="px-3 py-3">{row.soldDate}</td>
-                        {showRep ? <td className="px-3 py-3">{row.agentName}{row.viewOnly ? " · view only" : ""}</td> : null}
-                        <td className="px-3 py-3"><p className="font-medium">{row.clientName}</p><p className="text-xs text-muted">{row.policyNumber}</p></td>
-                        <td className="px-3 py-3">{formatPremium(row.annualPremium)}</td>
-                        <td className="px-3 py-3">{row.carrier}</td>
-                        <td className="px-3 py-3">{row.pipeline}{row.needsAttention ? " · unpaid" : ""}</td>
-                        <td className="px-3 py-3">{row.daysInStatus}</td>
-                        <td className="px-3 py-3">
-                          {row.viewOnly ? null : (
-                            <div className="flex flex-wrap gap-2">
-                              {nextStatus[row.pipeline].map((pipeline) => (
-                                <button key={pipeline} type="button" className="text-teal" onClick={() => void move(row, pipeline)}>{pipeline === "Issue Paid" ? "Mark issue paid" : pipeline === "Approved" ? "Mark approved" : pipeline === "Cancelled" ? "Cancel" : pipeline}</button>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          ) : null}
+            </section>
+
+            <DealInspector
+              policy={selected}
+              tasks={tasks.filter((task) => task.policy_id === selected?.id)}
+              showRep={showRep}
+              onMove={move}
+              onToggle={toggleTask}
+            />
+          </div>
         </>
       )}
     </div>
+  );
+}
+
+function monthlyLabel(annual: number | null) {
+  const monthly = monthlyPremium(annual);
+  return monthly == null ? "Premium not set" : `${formatBoardMoney(monthly)}/mo`;
+}
+
+function sortDeals(rows: Policy[]) {
+  return [...rows].sort((a, b) => {
+    const flag = Number(dealNeedsAttention(b)) - Number(dealNeedsAttention(a));
+    if (flag) return flag;
+    if (b.daysInStatus !== a.daysInStatus) return b.daysInStatus - a.daysInStatus;
+    return a.clientName.localeCompare(b.clientName);
+  });
+}
+
+function CarrierMix({ rows, missing }: { rows: { carrier: string; premium: number; percent: number; color: string }[]; missing: number }) {
+  return (
+    <section className="pp-mix" data-testid="carrier-mix" aria-label="Carrier mix">
+      <div className="pp-mix-head"><span>Carrier mix</span><em>share of pipeline AP</em></div>
+      {rows.length === 0 ? (
+        <p className="pp-empty">No carrier mix yet. Annual premium on active life insurance policies in this window shows up here.</p>
+      ) : (
+        <>
+          <div className="pp-bar" aria-hidden="true">
+            {rows.map((row) => <i key={row.carrier} style={{ width: `${row.percent}%`, background: row.color }} />)}
+          </div>
+          <div className="pp-leg">
+            {rows.map((row) => (
+              <div key={row.carrier} style={{ ["--c" as string]: row.color }}>
+                <u />
+                <span>{row.carrier}</span>
+                <b>{row.percent}%</b>
+                <em>{formatBoardMoney(row.premium)}</em>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {missing > 0 ? <p className="pp-mix-note">{missing} active {missing === 1 ? "policy is" : "policies are"} missing premium, so {missing === 1 ? "it is" : "they are"} not in the share.</p> : null}
+    </section>
+  );
+}
+
+function Cashflow({ policy, compact = false }: { policy: Policy; compact?: boolean }) {
+  const steps = cashflowSteps(policy);
+  const current = steps.find((step) => step.state === "current" || step.state === "warn" || step.state === "fin");
+  return (
+    <div className={cn("pp-flow", compact && "is-compact", policy.pipeline === "Cancelled" && "is-cancelled")} data-testid={compact ? undefined : "cashflow"} aria-label={`Cash flow progress${current?.note ? `, ${current.note}` : ""}`}>
+      {steps.map((step) => <FlowDot key={step.label} step={step} compact={compact} />)}
+    </div>
+  );
+}
+
+function FlowDot({ step, compact }: { step: FlowStep; compact: boolean }) {
+  return (
+    <div className={cn("pp-step", step.state)} title={compact ? `${step.label}${step.note ? ` · ${step.note}` : ""}` : undefined}>
+      <i>{!compact && (step.state === "done" || step.state === "fin") ? <Check className="h-3 w-3" strokeWidth={3} /> : null}</i>
+      {compact ? null : <b>{step.label}</b>}
+      {compact ? null : <span>{step.note}</span>}
+    </div>
+  );
+}
+
+function DealInspector({ policy, tasks, showRep, onMove, onToggle }: {
+  policy: Policy | null;
+  tasks: CrmTask[];
+  showRep: boolean;
+  onMove: (row: Policy, pipeline: Status) => void;
+  onToggle: (id: string) => void;
+}) {
+  if (!policy) {
+    return (
+      <section className="pp-insp" data-testid="deal-inspector">
+        <p className="pp-quiet">Select a policy to inspect the deal, the cash flow steps, and the next action.</p>
+      </section>
+    );
+  }
+  const attention = dealNeedsAttention(policy);
+  const checks = checklistFor(policy, tasks.map((task) => ({ id: task.id, title: task.title, done: Boolean(task.done_at) })));
+  const next = nextStatus[policy.pipeline];
+  const tagClass = policy.pipeline === "Issue Paid" ? "paid" : policy.pipeline === "Cancelled" ? "dead" : policy.pipeline === "Approved" ? "warn" : "";
+  return (
+    <section className="pp-insp" data-testid="deal-inspector">
+      <div className="pp-insp-top">
+      <div className="pp-ih">
+        <div className="pp-big">{initials(policy.clientName)}</div>
+        <div>
+          <h2>{policy.clientName}</h2>
+          <p>Deal inspector · {policy.carrier || "Carrier not set"}{policy.policyNumber ? ` · ${policy.policyNumber}` : ""}{showRep ? ` · ${policy.agentName}` : ""}</p>
+        </div>
+        <div className="pp-tags">
+          <span className={cn("pp-tag", tagClass)}>{policy.pipeline}</span>
+          {policy.pipeline !== "Cancelled" ? <span className={cn("pp-tag", attention && "warn")}>{policy.daysInStatus} {policy.daysInStatus === 1 ? "day" : "days"}{attention ? " · Needs attention" : ""}</span> : null}
+        </div>
+      </div>
+      <div className="pp-cov">
+        <div className="pp-cv"><small>Carrier</small><b>{policy.carrier || "Not set"}</b></div>
+        <div className="pp-cv"><small>Policy type</small><b>{coverageLabel(policy.product)}</b></div>
+        <div className="pp-cv gold"><small>Premium</small><b>{monthlyLabel(policy.annualPremium)}</b></div>
+        <div className="pp-cv gold"><small>Annual premium</small><b>{policy.annualPremium ? `${formatBoardMoney(policy.annualPremium)} AP` : "Premium not set"}</b></div>
+      </div>
+      <div className="pp-sec">Cash flow progress{policy.soldDate ? ` · sold ${formatDate(policy.soldDate)}` : ""}{policy.phone ? ` · phone ${policy.phone}` : ""}</div>
+      <Cashflow policy={policy} />
+      </div>
+      <div className="pp-split pp-insp-mid">
+        <div className="pp-checks">
+          <div className="pp-sec">Next-step checklist for agents</div>
+          {checks.map((item) => (
+            <button key={item.id ?? item.title} type="button" className={cn("pp-check", item.done && "done")} disabled={!item.id || policy.viewOnly} onClick={() => item.id && onToggle(item.id)}>
+              <span className="pp-box">{item.done ? <Check className="h-3 w-3" strokeWidth={3} /> : null}</span>
+              <span><b>{item.title}</b><span>{item.detail}</span></span>
+            </button>
+          ))}
+        </div>
+        <aside className="pp-tip">
+          <div className="t"><Star className="h-3.5 w-3.5 fill-[#E8C85A] text-[#E8C85A]" /> Palace Coach tip</div>
+          <p>{coachTip(policy)}</p>
+        </aside>
+      </div>
+      {policy.viewOnly ? <p className="pp-quiet">View only. Stage changes stay with the writing agent.</p> : (
+        <div className="pp-acts">
+          <button type="button" className="pp-act primary" disabled={!next.includes("Approved")} onClick={() => onMove(policy, "Approved")}><Check className="h-4 w-4" /> Mark approved</button>
+          <button type="button" className="pp-act good" disabled={!next.includes("Issue Paid")} onClick={() => onMove(policy, "Issue Paid")}>Mark issue paid</button>
+          <button type="button" className="pp-act bad" disabled={!next.includes("Cancelled")} onClick={() => onMove(policy, "Cancelled")}><X className="h-3.5 w-3.5" /> Cancel</button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -379,16 +620,12 @@ function Tree({ node }: { node: TreeNode }) {
 }
 
 function blurb(mode: "personal" | "platform", view: Section, scope: Building["scope"] | undefined) {
-  if (mode === "platform" && view !== "building") return "Every agent and team on Retain.";
-  if (view === "downline") return "Every agent in your downline. Log a deal with Submit Deal.";
+  if (mode === "platform" && view !== "building") return "Every agent and team on Retain. Every deal from underwriting to issue paid.";
+  if (view === "downline") return "Every life insurance policy in your downline, from underwriting to issue paid.";
   if (view === "building") {
     if (scope === "platform" || mode === "platform") return "Every recruit and nested team on the platform.";
     if (scope === "full") return "Your full downline, including nested teams.";
     return "Your own recruits.";
   }
-  return "Your own policies. Log a deal with Submit Deal.";
-}
-
-function segment(active: boolean) {
-  return `rounded-full px-3 py-1.5 text-sm ${active ? "bg-teal text-[color:var(--color-on-accent,#0a0a0a)]" : "text-muted"}`;
+  return "Your life insurance policies, from submission to issue paid.";
 }

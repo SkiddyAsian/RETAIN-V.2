@@ -1,7 +1,7 @@
 import { PRODUCTION_PERIODS, type ProductionPeriod } from "./production";
 
 export const THEMES = [
-  { id: 6, name: "Violet Suite", tagline: "Deep navy and violet SaaS dashboard (default)" },
+  { id: 6, name: "Obsidian Desk", tagline: "Slate canvas and champagne gold (default)" },
   { id: 1, name: "Gold Luxe", tagline: "Quiet, minimal, soft gold on black" },
   { id: 2, name: "Neon Scoreboard", tagline: "Glowing broadcast scoreboard" },
   { id: 3, name: "Trading Card", tagline: "Sports card frames and foil" },
@@ -17,7 +17,7 @@ export const THEME_ACCENTS: Record<ThemeId, string> = {
   3: "#e6b422",
   4: "#d4af37",
   5: "#c9a24b",
-  6: "#9272f7",
+  6: "#d4af37",
 };
 
 export const ACCENT_PRESETS = [
@@ -52,6 +52,7 @@ export const NAV_TABS = [
   { id: "home", label: "Home", locked: true },
   { id: "agency", label: "Agency HQ" },
   { id: "production", label: "Production" },
+  { id: "pipeline", label: "Pipeline" },
   { id: "leaderboard", label: "Leaderboard" },
   { id: "payouts", label: "Payouts" },
   { id: "retention", label: "Retention" },
@@ -63,9 +64,9 @@ export const NAV_TABS = [
   { id: "more", label: "Everything else", locked: true },
 ] as const;
 export const NAV_GROUPS: { label: string; ids: NavId[] }[] = [
-  { label: "Main", ids: ["home", "agency", "production", "leaderboard"] },
-  { label: "Sales and operations", ids: ["payouts", "retention", "va", "chargebacks"] },
-  { label: "Insights", ids: ["arena", "progress", "team"] },
+  { label: "Core", ids: ["home", "agency", "production", "pipeline", "retention"] },
+  { label: "Ops", ids: ["va", "payouts", "chargebacks"] },
+  { label: "Team", ids: ["leaderboard", "arena", "progress", "team"] },
   { label: "System", ids: ["more"] },
 ];
 export type NavId = (typeof NAV_TABS)[number]["id"];
@@ -173,6 +174,20 @@ function withVaDesk(raw: unknown, order: NavId[]): NavId[] {
   return rest;
 }
 
+const PREVIOUS_NAV = ["home", "agency", "production", "leaderboard", "payouts", "retention", "va", "chargebacks", "arena", "progress", "team", "more"] as const;
+
+/** The previous default sidebar gets Pipeline after Production. Custom orders are left as saved. */
+function withPipelineAfterProduction(raw: unknown, order: NavId[]): NavId[] {
+  if (Array.isArray(raw) && raw.includes("pipeline")) return order;
+  const current = order.filter((id) => id !== "pipeline");
+  const previousDefault = current.length === PREVIOUS_NAV.length && current.every((id, index) => id === PREVIOUS_NAV[index]);
+  if (!previousDefault) return order;
+  const rest: NavId[] = [...current];
+  const at = rest.indexOf("production");
+  rest.splice(at + 1, 0, "pipeline");
+  return rest;
+}
+
 function withAgencyAfterHome(raw: unknown, order: NavId[]): NavId[] {
   if (Array.isArray(raw) && raw.includes("agency")) return order;
   const rest: NavId[] = order.filter((id): id is NavId => id !== "agency");
@@ -205,7 +220,7 @@ export function sanitizePrefs(input: unknown): Prefs {
       hidden: pickSet(widgets.hidden, WIDGETS.map((item) => item.id) as WidgetId[]),
     },
     nav: {
-      order: withVaDesk(nav.order, withAgencyAfterHome(nav.order, pickOrder(nav.order, NAV_TABS.map((tab) => tab.id) as NavId[]))),
+      order: withPipelineAfterProduction(nav.order, withVaDesk(nav.order, withAgencyAfterHome(nav.order, pickOrder(nav.order, NAV_TABS.map((tab) => tab.id) as NavId[])))),
       hidden: hiddenNav,
     },
     productionPeriod: (PRODUCTION_PERIODS as readonly unknown[]).includes(raw.productionPeriod) ? (raw.productionPeriod as ProductionPeriod) : base.productionPeriod,
