@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Plus, Search, Star, X } from "lucide-react";
+import { Check, ChevronDown, Plus, Search, Star, X } from "lucide-react";
 import { useAuth } from "../auth";
 import { Notice } from "../components/Shell";
 import { Button } from "../components/ui/button";
@@ -9,17 +9,22 @@ import { cn } from "../lib/cn";
 import { formatDate } from "../../domain/values";
 import type { PipelineStatus } from "../../domain/pipeline";
 import {
+  STAGE_FILTERS,
   boardSummary,
   carrierMix,
   cashflowSteps,
   checklistFor,
   coachTip,
   coverageLabel,
+  dealCountLabel,
   dealNeedsAttention,
+  expandedDealId,
   formatBoardMoney,
   initials,
   monthlyPremium,
   stageCards,
+  stageLabel,
+  toggleDeal,
   type FlowStep,
 } from "../../domain/pipelineBoard";
 
@@ -110,7 +115,7 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   const [tab, setTab] = useState("dashboard");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
-  const [selectedId, setSelectedId] = useState("");
+  const [choice, setChoice] = useState<{ key: string; id: string } | null>(null);
   const [tasks, setTasks] = useState<CrmTask[]>([]);
   const [revision, setRevision] = useState(0);
 
@@ -156,16 +161,6 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   const needle = query.trim().toLowerCase();
   const searched = policies.filter((row) => !needle || `${row.clientName} ${row.carrier} ${row.product} ${row.policyNumber} ${row.agentName}`.toLowerCase().includes(needle));
   const filtered = searched.filter((row) => !status || row.pipeline === status);
-  const filteredKey = filtered.map((row) => row.id).join("|");
-  useEffect(() => {
-    if (!filtered.length) {
-      setSelectedId("");
-      return;
-    }
-    setSelectedId((current) => (filtered.some((row) => row.id === current) ? current : (filtered.find((row) => dealNeedsAttention(row)) ?? filtered[0])!.id));
-  }, [filteredKey]);
-
-  const selected = filtered.find((row) => row.id === selectedId) ?? null;
   const summary = useMemo(() => boardSummary(policies), [policies]);
   const cards = useMemo(() => stageCards(policies), [policies]);
   const mix = useMemo(() => carrierMix(policies), [policies]);
@@ -175,6 +170,14 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   const groups = statusOrder
     .map((item) => ({ status: item, rows: sortDeals(filtered.filter((row) => row.pipeline === item)) }))
     .filter((group) => group.rows.length);
+  const visibleKey = groups.flatMap((group) => group.rows.map((row) => row.id)).join("|");
+  const visibleIds = visibleKey ? visibleKey.split("|") : [];
+  // Keep the agent's pick for this list, including a collapse. A new list opens its first deal.
+  const openId = choice?.id && visibleIds.includes(choice.id)
+    ? choice.id
+    : choice?.key === visibleKey
+      ? ""
+      : expandedDealId(visibleIds, "");
 
   async function reloadBuilding() {
     const base = mode === "platform" ? "/api/admin/pipeline" : "/api/pipeline";
@@ -343,59 +346,74 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
             </div>
           ) : null}
 
-          <div className="pp-work">
-            <section className="pp-list" aria-label="Deal feed">
-              <div className="pp-list-head">
-                <div className="row">
-                  <span className="pp-count">{filtered.length === policies.length ? `${policies.length} ${policies.length === 1 ? "deal" : "deals"}` : `Showing ${filtered.length} of ${policies.length}`}</span>
-                  {view === "downline" && mode === "personal" ? (
-                    <select aria-label="Filter by agent" value={agentId} onChange={(event) => setAgentId(event.target.value)}>
-                      <option value="">All agents</option>
-                      {desk.agents.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                    </select>
-                  ) : null}
-                </div>
-                <div className="pp-pills">
-                  <button type="button" className={cn("pp-pill", status === "" && "on")} onClick={() => setStatus("")}>All<em>{policies.length}</em></button>
-                  {cards.map((card) => (
-                    <button key={card.status} type="button" className={cn("pp-pill", status === card.status && "on")} onClick={() => pickStatus(card.status)}>
-                      {card.status === "Issue Paid" ? "Issue paid" : card.status}<em>{card.count}</em>
+          <section className="pp-board" aria-label="Deals" data-testid="deal-board">
+            <div className="pp-board-head">
+              <div className="pp-head-meta">
+                <span className="pp-count">{dealCountLabel(filtered.length, policies.length)}</span>
+                {view === "downline" && mode === "personal" ? (
+                  <select aria-label="Filter by agent" value={agentId} onChange={(event) => setAgentId(event.target.value)}>
+                    <option value="">All agents</option>
+                    {desk.agents.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                  </select>
+                ) : null}
+              </div>
+              <div className="pp-pills" role="group" aria-label="Stage filters">
+                {STAGE_FILTERS.map((item) => {
+                  const count = item.status === "" ? policies.length : cards.find((card) => card.status === item.status)?.count ?? 0;
+                  const on = status === item.status;
+                  return (
+                    <button key={item.label} type="button" className={cn("pp-pill", on && "on")} aria-pressed={on} onClick={() => (item.status === "" ? setStatus("") : pickStatus(item.status))}>
+                      {item.label}<em>{count}</em>
                     </button>
-                  ))}
+                  );
+                })}
+              </div>
+            </div>
+            <div className="pp-feed" data-testid="deal-feed">
+              {groups.length === 0 ? <p className="pp-quiet">{policies.length === 0 ? "No policies in this window." : "No policies match this search."}</p> : null}
+              {groups.map((group) => (
+                <div key={group.status} className="pp-group">
+                  <div className="pp-gl">{stageLabel(group.status)}</div>
+                  {group.rows.map((row) => {
+                    const open = openId === row.id;
+                    return (
+                      <article key={row.id} className={cn("pp-row", open && "on")} data-testid="deal-row">
+                        <button
+                          type="button"
+                          className="pp-row-sum"
+                          aria-expanded={open}
+                          aria-controls={`deal-panel-${row.id}`}
+                          onClick={() => setChoice({ key: visibleKey, id: toggleDeal(openId, row.id) })}
+                        >
+                          <span className="pp-av">{initials(row.clientName)}</span>
+                          <span className="pp-who">
+                            <b>{row.clientName}</b>
+                            <span>{[row.carrier || "Carrier not set", coverageLabel(row.product)].join(" · ")}{showRep ? ` · ${row.agentName}` : ""}</span>
+                          </span>
+                          <span className="pp-row-stage">
+                            <span className={cn("pp-tag", stageTone(row.pipeline))}>{stageLabel(row.pipeline)}</span>
+                            <span className={cn("pp-days", dealNeedsAttention(row) && "warn")}>{daysLabel(row.daysInStatus)}</span>
+                          </span>
+                          <PremiumBits annual={row.annualPremium} />
+                          <Cashflow policy={row} compact />
+                          <ChevronDown className="pp-chev" aria-hidden="true" />
+                        </button>
+                        {open ? (
+                          <DealInspector
+                            policy={row}
+                            tasks={tasks.filter((task) => task.policy_id === row.id)}
+                            showRep={showRep}
+                            onMove={move}
+                            onToggle={toggleTask}
+                          />
+                        ) : null}
+                      </article>
+                    );
+                  })}
                 </div>
-              </div>
-              <div className="pp-feed" data-testid="deal-feed">
-                {groups.length === 0 ? <p className="pp-quiet">{policies.length === 0 ? "No policies in this window." : "No policies match this search."}</p> : null}
-                {groups.map((group) => (
-                  <div key={group.status}>
-                    <div className="pp-gl">{group.status}</div>
-                    {group.rows.map((row) => (
-                      <button key={row.id} type="button" className={cn("pp-deal", selectedId === row.id && "on")} onClick={() => setSelectedId(row.id)} aria-pressed={selectedId === row.id}>
-                        <span className="pp-av">{initials(row.clientName)}</span>
-                        <span className="pp-who">
-                          <b>{row.clientName}</b>
-                          <span>{[row.carrier || "Carrier not set", coverageLabel(row.product)].join(" · ")}{showRep ? ` · ${row.agentName}` : ""}</span>
-                        </span>
-                        <span className="pp-money">
-                          <b>{monthlyLabel(row.annualPremium)}</b>
-                          <span className={cn(dealNeedsAttention(row) && "warn")}>{dealNeedsAttention(row) ? `${row.daysInStatus} days · Needs attention` : `${formatBoardMoney(row.annualPremium)} AP · ${row.daysInStatus} days`}</span>
-                        </span>
-                        <Cashflow policy={row} compact />
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <DealInspector
-              policy={selected}
-              tasks={tasks.filter((task) => task.policy_id === selected?.id)}
-              showRep={showRep}
-              onMove={move}
-              onToggle={toggleTask}
-            />
-          </div>
+              ))}
+            </div>
+          </section>
         </>
       )}
     </div>
@@ -405,6 +423,32 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
 function monthlyLabel(annual: number | null) {
   const monthly = monthlyPremium(annual);
   return monthly == null ? "Premium not set" : `${formatBoardMoney(monthly)}/mo`;
+}
+
+function annualLabel(annual: number | null) {
+  return annual != null && annual > 0 ? `${formatBoardMoney(annual)} AP` : "Premium not set";
+}
+
+function daysLabel(days: number) {
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+function stageTone(status: Status) {
+  if (status === "Issue Paid") return "paid";
+  if (status === "Cancelled") return "dead";
+  if (status === "Approved") return "warn";
+  return "";
+}
+
+function PremiumBits({ annual }: { annual: number | null }) {
+  const monthly = monthlyPremium(annual);
+  if (monthly == null) return <span className="pp-money"><b>Premium not set</b></span>;
+  return (
+    <span className="pp-money">
+      <b>{formatBoardMoney(monthly)}/mo</b>
+      <span>{formatBoardMoney(annual)} AP</span>
+    </span>
+  );
 }
 
 function sortDeals(rows: Policy[]) {
@@ -465,53 +509,35 @@ function FlowDot({ step, compact }: { step: FlowStep; compact: boolean }) {
 }
 
 function DealInspector({ policy, tasks, showRep, onMove, onToggle }: {
-  policy: Policy | null;
+  policy: Policy;
   tasks: CrmTask[];
   showRep: boolean;
   onMove: (row: Policy, pipeline: Status) => void;
   onToggle: (id: string) => void;
 }) {
-  if (!policy) {
-    return (
-      <section className="pp-insp" data-testid="deal-inspector">
-        <p className="pp-quiet">Select a policy to inspect the deal, the cash flow steps, and the next action.</p>
-      </section>
-    );
-  }
-  const attention = dealNeedsAttention(policy);
   const checks = checklistFor(policy, tasks.map((task) => ({ id: task.id, title: task.title, done: Boolean(task.done_at) })));
   const next = nextStatus[policy.pipeline];
-  const tagClass = policy.pipeline === "Issue Paid" ? "paid" : policy.pipeline === "Cancelled" ? "dead" : policy.pipeline === "Approved" ? "warn" : "";
   return (
-    <section className="pp-insp" data-testid="deal-inspector">
-      <div className="pp-insp-top">
-      <div className="pp-ih">
-        <div className="pp-big">{initials(policy.clientName)}</div>
-        <div>
-          <h2>{policy.clientName}</h2>
-          <p>Deal inspector · {policy.carrier || "Carrier not set"}{policy.policyNumber ? ` · ${policy.policyNumber}` : ""}{showRep ? ` · ${policy.agentName}` : ""}</p>
-        </div>
-        <div className="pp-tags">
-          <span className={cn("pp-tag", tagClass)}>{policy.pipeline}</span>
-          {policy.pipeline !== "Cancelled" ? <span className={cn("pp-tag", attention && "warn")}>{policy.daysInStatus} {policy.daysInStatus === 1 ? "day" : "days"}{attention ? " · Needs attention" : ""}</span> : null}
-        </div>
-      </div>
+    <div className="pp-insp" id={`deal-panel-${policy.id}`} data-testid="deal-inspector" role="region" aria-label={`${policy.clientName} deal inspector`}>
       <div className="pp-cov">
         <div className="pp-cv"><small>Carrier</small><b>{policy.carrier || "Not set"}</b></div>
         <div className="pp-cv"><small>Policy type</small><b>{coverageLabel(policy.product)}</b></div>
-        <div className="pp-cv gold"><small>Premium</small><b>{monthlyLabel(policy.annualPremium)}</b></div>
-        <div className="pp-cv gold"><small>Annual premium</small><b>{policy.annualPremium ? `${formatBoardMoney(policy.annualPremium)} AP` : "Premium not set"}</b></div>
+        <div className="pp-cv gold"><small>Monthly premium</small><b>{monthlyLabel(policy.annualPremium)}</b></div>
+        <div className="pp-cv gold"><small>Annual premium</small><b>{annualLabel(policy.annualPremium)}</b></div>
+        <div className="pp-cv"><small>Sold date</small><b>{policy.soldDate ? formatDate(policy.soldDate) : "Not set"}</b></div>
+        <div className="pp-cv"><small>Phone</small><b>{policy.phone || "Not set"}</b></div>
+        <div className="pp-cv"><small>Policy number</small><b>{policy.policyNumber || "Not set"}</b></div>
       </div>
-      <div className="pp-sec">Cash flow progress{policy.soldDate ? ` · sold ${formatDate(policy.soldDate)}` : ""}{policy.phone ? ` · phone ${policy.phone}` : ""}</div>
+      {showRep ? <p className="pp-rep">Writing agent: {policy.agentName}</p> : null}
+      <div className="pp-sec">Cash flow progress</div>
       <Cashflow policy={policy} />
-      </div>
-      <div className="pp-split pp-insp-mid">
+      <div className="pp-split">
         <div className="pp-checks">
           <div className="pp-sec">Next-step checklist for agents</div>
           {checks.map((item) => (
             <button key={item.id ?? item.title} type="button" className={cn("pp-check", item.done && "done")} disabled={!item.id || policy.viewOnly} onClick={() => item.id && onToggle(item.id)}>
               <span className="pp-box">{item.done ? <Check className="h-3 w-3" strokeWidth={3} /> : null}</span>
-              <span><b>{item.title}</b><span>{item.detail}</span></span>
+              <span className="pp-copy"><b>{item.title}</b><span>{item.detail}</span></span>
             </button>
           ))}
         </div>
@@ -520,14 +546,14 @@ function DealInspector({ policy, tasks, showRep, onMove, onToggle }: {
           <p>{coachTip(policy)}</p>
         </aside>
       </div>
-      {policy.viewOnly ? <p className="pp-quiet">View only. Stage changes stay with the writing agent.</p> : (
+      {policy.viewOnly ? <p className="pp-quiet pp-viewonly">View only. Stage changes stay with the writing agent.</p> : (
         <div className="pp-acts">
           <button type="button" className="pp-act primary" disabled={!next.includes("Approved")} onClick={() => onMove(policy, "Approved")}><Check className="h-4 w-4" /> Mark approved</button>
           <button type="button" className="pp-act good" disabled={!next.includes("Issue Paid")} onClick={() => onMove(policy, "Issue Paid")}>Mark issue paid</button>
           <button type="button" className="pp-act bad" disabled={!next.includes("Cancelled")} onClick={() => onMove(policy, "Cancelled")}><X className="h-3.5 w-3.5" /> Cancel</button>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 

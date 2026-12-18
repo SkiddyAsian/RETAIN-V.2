@@ -44,6 +44,39 @@ export type CheckItem = {
 
 const FLOW_LABELS = ["Submitted", "Underwriting", "Approved", "Issue Paid"] as const;
 
+export function stageLabel(status: PipelineStatus): string {
+  return status === "Issue Paid" ? "Issue paid" : status;
+}
+
+/** Stage pills on the unified deal panel. Order is the on-screen order. */
+export const STAGE_FILTERS: { status: PipelineStatus | ""; label: string }[] = [
+  { status: "", label: "All" },
+  { status: "Underwriting", label: stageLabel("Underwriting") },
+  { status: "Approved", label: stageLabel("Approved") },
+  { status: "Issue Paid", label: stageLabel("Issue Paid") },
+  { status: "Cancelled", label: stageLabel("Cancelled") },
+];
+
+/** "4 deals" when the list is unfiltered, otherwise "Showing 2 of 5". */
+export function dealCountLabel(shown: number, total: number): string {
+  if (shown === total) return `${total} ${total === 1 ? "deal" : "deals"}`;
+  return `Showing ${shown} of ${total}`;
+}
+
+/**
+ * The first visible deal is expanded until the agent picks another one.
+ * A deal that is still in the visible list stays open across search and stage filters.
+ */
+export function expandedDealId(visibleIds: readonly string[], currentId: string): string {
+  if (currentId && visibleIds.includes(currentId)) return currentId;
+  return visibleIds[0] ?? "";
+}
+
+/** Open the clicked deal, or collapse it when that row is already open. */
+export function toggleDeal(currentId: string, dealId: string): string {
+  return currentId === dealId ? "" : dealId;
+}
+
 /** Coverage is always described as life insurance, never supplemental. */
 export function coverageLabel(product: string): string {
   const text = product.replace(/\bsupplemental\b/gi, "").replace(/\s+/g, " ").trim();

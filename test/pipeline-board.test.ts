@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { defaultPrefs, sanitizePrefs } from "../src/domain/prefs";
 import {
+  STAGE_FILTERS,
   boardSummary,
   carrierMix,
   cashflowSteps,
   checklistFor,
   coachTip,
   coverageLabel,
+  dealCountLabel,
+  expandedDealId,
   stageCards,
+  toggleDeal,
   type BoardPolicy,
 } from "../src/domain/pipelineBoard";
 import { pipelineNavCounts } from "../src/server/my-pipeline";
@@ -105,6 +109,31 @@ describe("pipeline board", () => {
     const cancelled = cashflowSteps(policy({ pipeline: "Cancelled", carrier: "Ethos", annualPremium: 1000 }));
     expect(cancelled.map((step) => step.state)).toEqual(["done", "off", "off", "off"]);
     expect(cancelled[0]?.note).toBe("Cancelled");
+  });
+
+  it("expands the first visible deal and toggles the rest as one accordion", () => {
+    const visible = ["uw-1", "uw-2", "paid-1"];
+    expect(expandedDealId(visible, "")).toBe("uw-1");
+    expect(expandedDealId(visible, "paid-1")).toBe("paid-1");
+    expect(expandedDealId(["paid-1"], "uw-1")).toBe("paid-1");
+    expect(expandedDealId([], "uw-1")).toBe("");
+    let open = expandedDealId(visible, "");
+    open = toggleDeal(open, "uw-2");
+    expect(open).toBe("uw-2");
+    open = toggleDeal(open, "uw-2");
+    expect(open).toBe("");
+    expect(toggleDeal("", "paid-1")).toBe("paid-1");
+  });
+
+  it("labels the unified deal panel so every stage pill fits on one line", () => {
+    expect(dealCountLabel(4, 4)).toBe("4 deals");
+    expect(dealCountLabel(1, 1)).toBe("1 deal");
+    expect(dealCountLabel(2, 5)).toBe("Showing 2 of 5");
+    expect(dealCountLabel(0, 0)).toBe("0 deals");
+    expect(STAGE_FILTERS.map((item) => item.label)).toEqual(["All", "Underwriting", "Approved", "Issue paid", "Cancelled"]);
+    expect(STAGE_FILTERS.map((item) => item.status)).toEqual(["", "Underwriting", "Approved", "Issue Paid", "Cancelled"]);
+    const copy = `${dealCountLabel(2, 5)} ${STAGE_FILTERS.map((item) => item.label).join(" ")}`;
+    expect(copy).not.toMatch(/[—–]|supplemental/i);
   });
 
   it("uses real tasks for the checklist and otherwise follows the stage", () => {
