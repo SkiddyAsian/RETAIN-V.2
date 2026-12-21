@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 import { ArrowDown, ArrowUp, Crown, Flame, Minus, Sparkles, Trophy, Users } from "lucide-react";
 import { cn } from "../lib/cn";
 import { useMotion } from "./motion";
@@ -147,7 +146,7 @@ export function LeaderboardPage() {
                   <span className="text-right md:contents">
                     <span className="block text-right text-sm font-semibold tabular-nums text-ink">{money(row.premium)}</span>
                     <span className="block text-right text-[11px] text-muted md:text-sm md:text-ink">{row.deals}<span className="md:hidden"> {row.deals === 1 ? "deal" : "deals"}</span></span>
-                    <span className="hidden text-right text-sm tabular-nums text-ink md:block">{row.avgPremium != null ? money(row.avgPremium) : "n/a"}</span>
+                    <span className="hidden text-right text-sm tabular-nums text-ink md:block">{row.avgPremium != null ? money(row.avgPremium) : "Not set"}</span>
                     <span className="hidden items-center justify-end gap-1 text-sm text-ink md:flex">{row.streak > 0 ? <><Flame className="v2-flame h-3.5 w-3.5 text-teal" />{row.streak}d</> : <span className="text-muted">0</span>}</span>
                   </span>
                   <span className="col-span-3 -mt-1 h-1 overflow-hidden rounded-full bg-line/70 md:col-span-6"><span className="block h-full rounded-full bg-gradient-to-r from-[var(--g0)] to-[var(--g3)] transition-[width] duration-700" style={{ width: `${Math.max(1, (row.premium / top) * 100)}%` }} /></span>
@@ -155,7 +154,7 @@ export function LeaderboardPage() {
               ))}
             </ul>
           </section>
-          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted"><Sparkles className="h-3 w-3" /> Arrows compare with {data.prevLabel}. Cancelled deals do not count. <Link to="/leaderboard/classic" className="text-teal hover:underline">Classic leaderboard</Link></p>
+          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted"><Sparkles className="h-3 w-3" /> Arrows compare with {data.prevLabel}. Cancelled deals do not count.</p>
         </>
       ) : null}
     </div>

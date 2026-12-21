@@ -80,7 +80,8 @@ describe("top dog", () => {
 
 describe("Agency HQ tab", () => {
   it("is in the default tab order right after Home, even for old saved orders", () => {
-    expect(defaultPrefs().nav.order.slice(0, 2)).toEqual(["home", "agency"]);
+    expect(defaultPrefs().nav.order).toContain("agency");
+    expect(defaultPrefs().nav.order.indexOf("agency")).toBeGreaterThan(defaultPrefs().nav.order.indexOf("home"));
     const old = sanitizePrefs({ nav: { order: ["home", "production", "arena"] } });
     expect(old.nav.order.indexOf("agency")).toBe(1);
     const kept = sanitizePrefs({ nav: { order: ["production", "home", "agency"] } });

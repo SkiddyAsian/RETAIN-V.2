@@ -1,7 +1,7 @@
 import { CountText } from "./motion";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { AlertTriangle, ArrowRight, Bot, CalendarClock, Flame, Pencil, Plus, ShieldAlert, Sparkles, Target, TrendingDown, TrendingUp, Users, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Bot, CalendarClock, Flame, Pencil, Plus, RotateCcw, ShieldAlert, Sparkles, Target, TrendingDown, TrendingUp, Users, Zap, GitBranch, MessageSquare } from "lucide-react";
 import { useAuth } from "../auth";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog";
@@ -10,6 +10,7 @@ import { ApiError, api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { usePrefs } from "./prefs";
 import type { Goal, Home } from "./types";
+import { todayCards, todayClear, todayHeadline } from "../../domain/today";
 import { Bar, Card, Empty, METRIC_LABEL, Pill, Ring, Stat, compact, day, goalValue, money, pct, refreshAll, useApi } from "./ui";
 
 function greeting() {
@@ -22,7 +23,6 @@ export function HomePage() {
   const { prefs } = usePrefs();
   const { data, error } = useApi<Home>("/api/v2/home");
   const [statPeriod, setStatPeriod] = useState<"month" | "ytd">("month");
-  const { data: prod } = useApi<ProdLite>(`/api/v2/production?period=${statPeriod}`);
   const [editing, setEditing] = useState<null | "me" | "team">(null);
   if (error) return <Empty>{error}</Empty>;
   if (!data) return <HomeSkeleton />;
@@ -42,7 +42,7 @@ export function HomePage() {
             <button type="button" className="flex items-center gap-1 text-xs text-muted hover:text-teal" onClick={() => setEditing("me")}><Pencil className="h-3.5 w-3.5" /> Edit</button>
           </div>
           {data.goals.length ? (
-            <div className="v2-scroll-x mt-4 flex gap-4 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-visible">
+            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
               {data.goals.slice(0, 4).map((goal) => <GoalRing key={goal.id} goal={goal} />)}
             </div>
           ) : (
@@ -117,8 +117,8 @@ export function HomePage() {
     <Stat label="Close rate" value={pct(data.metrics.closeRate)} hint="closes / presentations" />
     <Stat label="Placement" value={pct(data.metrics.placementRate)} hint="issue paid / submitted" />
     <Stat label="Persistency" value={pct(data.metrics.persistency)} hint="in force across book" tone={data.metrics.persistency != null && data.metrics.persistency < 0.8 ? "bad" : undefined} />
-    <Stat label="Avg premium" value={data.metrics.avgPremium == null ? "n/a" : money(data.metrics.avgPremium)} />
-    <Stat label="CPA" value={data.metrics.cpa == null ? "n/a" : money(data.metrics.cpa)} hint="lead spend / close" />
+    <Stat label="Avg premium" value={data.metrics.avgPremium == null ? "Not set" : money(data.metrics.avgPremium)} />
+    <Stat label="CPA" value={data.metrics.cpa == null ? "Not set" : money(data.metrics.cpa)} hint="lead spend / close" />
     <Stat label="ROI" value={pct(data.metrics.roi)} hint="projected pay vs spend" tone={data.metrics.roi != null && data.metrics.roi > 0 ? "good" : undefined} />
     <Stat label="Contact rate" value={pct(data.metrics.contactRate)} />
     <Stat label="Chargeback risk" value={<span className="capitalize">{data.metrics.chargebackRisk.level}</span>} hint={data.metrics.chargebackRisk.count ? `${money(data.metrics.chargebackRisk.amount)} on ${data.metrics.chargebackRisk.count}` : "nothing exposed"} tone={data.metrics.chargebackRisk.level === "high" ? "bad" : data.metrics.chargebackRisk.level === "low" ? "good" : undefined} />
@@ -169,7 +169,8 @@ data.team ? (
   return (
     <div className="space-y-4">
       <EntityHeader name={first} agencyLabel={agent?.brand?.agencyLabel || "Premium Palace"} role={agent?.platformOwner ? "Owner" : isManager ? "Manager" : "Agent"} streak={g.streak.current} level={g.level.level} rank={g.level.rank} />
-      <StatRow data={data} prod={prod} period={statPeriod} setPeriod={setStatPeriod} />
+      <TodayPanel data={data} />
+      <StatRow data={data} period={statPeriod} setPeriod={setStatPeriod} />
       <div className="grid gap-4 lg:grid-cols-3">
         {order.map((id) => {
           const widget = widgets[id];
@@ -183,14 +184,6 @@ data.team ? (
   );
 }
 
-type ProdLite = {
-  summary: { totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null; label: string };
-  month: { totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null };
-  compare: { prevMonth: { totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null; label: string }; priorYtd: { totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null } };
-  goals: { premiumMonth: { target: number; actual: number } | null; policiesMonth: { target: number; actual: number } | null };
-  chargebacks: { month: number; monthCount: number };
-};
-
 function EntityHeader({ name, agencyLabel, role, streak, level, rank }: { name: string; agencyLabel: string; role: string; streak: number; level: number; rank: string }) {
   return (
     <header className="v2-rise flex flex-wrap items-center justify-between gap-3">
@@ -199,7 +192,7 @@ function EntityHeader({ name, agencyLabel, role, streak, level, rank }: { name: 
         <div>
           <p className="v2-eyebrow text-[11px] font-semibold uppercase tracking-[0.2em] text-teal">{greeting()}, {role}</p>
           <h1 className="mt-0.5 font-display text-2xl leading-tight text-ink sm:text-3xl">
-            {name ? `${name}, ` : ""}<span className="v2-gold-text">let's get paid.</span>
+            {name ? `${name}, ` : ""}<span className="v2-gold-text">here is today.</span>
           </h1>
           <p className="text-xs text-muted">{agencyLabel}</p>
         </div>
@@ -249,18 +242,19 @@ function TrendChip({ value, label }: { value: ReturnType<typeof trend>; label: s
   );
 }
 
-function StatRow({ data, prod, period, setPeriod }: { data: Home; prod: ProdLite | null; period: "month" | "ytd"; setPeriod: (value: "month" | "ytd") => void }) {
+function StatRow({ data, period, setPeriod }: { data: Home; period: "month" | "ytd"; setPeriod: (value: "month" | "ytd") => void }) {
   const select = (
     <select className="v2-select" aria-label="Stat period" value={period} onChange={(event) => setPeriod(event.target.value as "month" | "ytd")}>
       <option value="month">This month</option>
       <option value="ytd">Year to date</option>
     </select>
   );
-  const s = prod?.summary;
-  const prev = period === "month" ? prod?.compare.prevMonth : prod?.compare.priorYtd;
+  const prod = data.production;
+  const s = period === "month" ? prod.month : prod.ytd;
+  const prev = period === "month" ? prod.compare.prevMonth : prod.compare.priorYtd;
   const prevName = period === "month" ? "vs last month" : "vs last year";
-  const apGoal = period === "month" ? prod?.goals.premiumMonth : null;
-  const polGoal = period === "month" ? prod?.goals.policiesMonth : null;
+  const apGoal = period === "month" ? prod.goals.premiumMonth : null;
+  const polGoal = period === "month" ? prod.goals.policiesMonth : null;
   const premiumGoal = data.goals.find((goal) => goal.metric === "premium" && goal.period === "month");
   const t = data.payouts.totals;
   const paidShare = t.monthExpected > 0 ? t.monthPaid / t.monthExpected : 0;
@@ -274,10 +268,10 @@ function StatRow({ data, prod, period, setPeriod }: { data: Home; prod: ProdLite
         <p className="v2-bignum"><CountText text={String(s ? s.dealsInPeriod : 0)} />{polGoal ? <span className="dim"> / {polGoal.target}</span> : <span className="dim"> deals</span>}</p>
         {polGoal ? <div className="mt-2"><TrendChip value={s ? trend(s.dealsInPeriod, prev?.dealsInPeriod) : null} label={prevName} /></div> : null}
       </StatCell>
-      <StatCell label="Avg monthly premium" foot={<TrendChip value={s && s.avgMonthlyPremium != null ? trend(s.avgMonthlyPremium, prev?.avgMonthlyPremium) : null} label={prevName} />}>
+      <StatCell label="Avg premium" foot={<TrendChip value={s && s.avgMonthlyPremium != null ? trend(s.avgMonthlyPremium, prev?.avgMonthlyPremium) : null} label={prevName} />}>
         <p className="v2-bignum"><CountText text={s?.avgMonthlyPremium != null ? money(s.avgMonthlyPremium) : "Not set"} /><span className="dim"> /mo</span></p>
       </StatCell>
-      <StatCell label="Money coming (30 days)" foot={<Stripe value={paidShare} />}>
+      <StatCell label="Money coming" foot={<Stripe value={paidShare} />}>
         <p className="v2-bignum"><CountText text={money(t.next30)} /><span className="dim"> / {compactMoney(t.pipeline)}</span></p>
         <p className="mt-2 text-xs text-muted">{t.monthExpected > 0 ? `${money(t.monthPaid)} of ${money(t.monthExpected)} paid this month` : "In pipeline shown after the slash"}</p>
       </StatCell>
@@ -287,6 +281,62 @@ function StatRow({ data, prod, period, setPeriod }: { data: Home; prod: ProdLite
 
 function compactMoney(value: number): string {
   return value >= 1000 ? `$${compact(value)}` : money(value);
+}
+
+function TodayPanel({ data }: { data: Home }) {
+  const work = data.todayWork ?? {
+    atRisk: data.nudges.atRisk,
+    underwriting: 0,
+    followUpsDue: 0,
+    chargebacksThisMonth: 0,
+    chargebackRisk: data.metrics.chargebackRisk,
+    approvedStale: data.nudges.approvedStale.length,
+    latePayouts: data.nudges.lateCount,
+  };
+  const cards = todayCards(work);
+  const extras = [
+    work.approvedStale ? { to: "/book", text: `${work.approvedStale} approved, unpaid 15+ days`, icon: CalendarClock } : null,
+    work.latePayouts ? { to: "/payouts", text: `${work.latePayouts} late payout${work.latePayouts === 1 ? "" : "s"}`, icon: AlertTriangle } : null,
+    !data.game.activeToday ? { to: "#log", text: "Log today to keep your streak", icon: Flame } : null,
+  ].filter((item): item is { to: string; text: string; icon: typeof AlertTriangle } => Boolean(item));
+  const icons = { lapses: ShieldAlert, chargebacks: RotateCcw, underwriting: GitBranch, followups: MessageSquare };
+  return (
+    <section className="v2-card v2-rise p-4 sm:p-5" data-testid="today-panel">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-teal">Today</p>
+          <h2 className="mt-1 text-lg font-semibold text-ink">{todayHeadline(work)}</h2>
+        </div>
+        {todayClear(work) ? <p className="text-xs text-muted">Check back after the morning lapse run.</p> : null}
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {cards.map((card) => {
+          const Icon = icons[card.id];
+          return (
+            <Link key={card.id} to={card.to} className={cn("v2-tap rounded-2xl border p-3", card.tone === "bad" ? "border-danger/40 bg-danger/5" : card.tone === "warn" ? "border-teal/40 bg-teal/5" : "border-line bg-paper/40")}>
+              <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-muted"><Icon className="h-3.5 w-3.5 shrink-0" /> <span className="leading-tight">{card.label}</span></span>
+              <span className="mt-2 block text-2xl font-semibold text-ink">{card.count}</span>
+              <span className="mt-1 block text-xs text-muted">{card.detail}</span>
+            </Link>
+          );
+        })}
+      </div>
+      {extras.length ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {extras.map((item) => (
+            <Link
+              key={item.text}
+              to={item.to === "#log" ? "/" : item.to}
+              onClick={(event) => { if (item.to === "#log") { event.preventDefault(); window.dispatchEvent(new Event("retain:log")); } }}
+              className="v2-tap inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-medium text-ink"
+            >
+              <item.icon className="h-3.5 w-3.5 text-teal" /> {item.text}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 function hasNudges(data: Home): boolean {
@@ -356,7 +406,7 @@ function Nudges({ data }: { data: Home }) {
   if (!data.game.activeToday) items.push({ to: "#log", text: "Log today to keep your streak", icon: Flame, tone: "border-teal/40 text-teal" });
   if (!items.length) return null;
   return (
-    <div className="v2-scroll-x v2-rise flex gap-2 overflow-x-auto">
+    <div className="v2-rise flex flex-wrap gap-2">
       {items.map((item) => (
         <Link
           key={item.text}

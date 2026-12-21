@@ -176,6 +176,11 @@ html[data-v2="2"] .v2-navlink[aria-current="page"] { box-shadow: inset 0 0 18px 
 @media (min-width: 1024px) { .v2-stat:nth-child(3) { border-left: 1px solid var(--color-line); } }
 .v2-stat:hover { background: color-mix(in srgb, var(--g2) 5%, transparent); }
 .v2-stat-label { font-size: 0.78rem; color: var(--color-muted); text-transform: var(--label-case); letter-spacing: calc(var(--label-track) / 3); }
+@media (max-width: 420px) {
+  .v2-stat { padding: 0.9rem 0.85rem 1rem; }
+  .v2-stat-label { font-size: 0.72rem; line-height: 1.25; }
+  .v2-stat .v2-select { max-width: 6.6rem; }
+}
 .v2-stripe { position: relative; height: 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--color-ink) 9%, transparent); overflow: visible; }
 .v2-stripe > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: repeating-linear-gradient(115deg, var(--g2) 0 7px, color-mix(in srgb, var(--g2) 62%, black) 7px 12px); transition: width 1s var(--ease); }
 .v2-stripe > b { position: absolute; top: -3px; bottom: -3px; width: 3px; border-radius: 2px; background: #fff; box-shadow: 0 0 8px #fff; transition: left 1s var(--ease); }

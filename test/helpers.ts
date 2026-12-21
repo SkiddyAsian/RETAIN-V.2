@@ -24,6 +24,7 @@ export function createSql(): Sql {
   db.exec(readFileSync(new URL("../migrations/0018_email_verification.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../migrations/0019_va.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../migrations/0020_recruit_board.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../migrations/0021_query_indexes.sql", import.meta.url), "utf8"));
   return {
     async all<T>(query: string, params: unknown[] = []) {
       return db.prepare(query).all(...(params as SQLInputValue[])) as T[];

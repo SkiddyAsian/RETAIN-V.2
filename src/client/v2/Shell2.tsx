@@ -149,6 +149,9 @@ export function Shell2() {
             <span className="font-display text-lg text-ink">{brand.appName || "Palace Desk"}</span>
           </Link>
           <div className="flex items-center gap-1.5">
+            <button type="button" aria-label="Palace Coach" data-testid="coach-header" onClick={() => setCoachOpen(true)} className="v2-tap grid h-9 w-9 place-items-center rounded-full border border-line text-teal">
+              <Bot className="h-4 w-4" />
+            </button>
             <CarriersMenu />
             <ThemePopover />
             <button type="button" onClick={() => window.dispatchEvent(new Event("retain:log"))} className="v2-tap flex h-9 items-center gap-1 rounded-full border border-line px-3 text-xs text-ink">
@@ -156,7 +159,7 @@ export function Shell2() {
             </button>
           </div>
         </header>
-        <main key={location.pathname} className={cn("v2-page mx-auto w-full", board ? "max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4" : "max-w-7xl px-4 py-5 sm:px-6 sm:py-7")}>
+        <main key={location.pathname} className={cn("v2-page mx-auto w-full", board ? "max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4" : "max-w-7xl px-4 py-5 sm:px-6 sm:py-7", "pb-8 md:pb-0")}>
           <Outlet context={{ openKpi: (day: string) => { setKpiDay(day); setKpiOpen(true); } }} />
         </main>
       </div>
@@ -184,17 +187,7 @@ export function Shell2() {
             <div className="fixed bottom-24 right-3 z-50 flex h-[min(720px,calc(100dvh-8rem))] w-[min(420px,calc(100%-1.5rem))] flex-col overflow-hidden rounded-3xl border border-teal/40 bg-paper shadow-2xl md:bottom-6 md:right-6" data-testid="coach-dock" role="dialog" aria-label="Palace Coach">
               <CoachPage embedded onClose={() => setCoachOpen(false)} />
             </div>
-          ) : (
-            <button
-              type="button"
-              aria-label="Palace Coach"
-              data-testid="coach-fab"
-              onClick={() => setCoachOpen(true)}
-              className="v2-glow v2-tap fixed bottom-24 right-4 z-50 grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[var(--g3)] via-[var(--g2)] to-[var(--g0)] text-[color:var(--color-on-accent)] md:hidden"
-            >
-              <Bot className="h-6 w-6" />
-            </button>
-          )}
+          ) : null}
         </>
       )}
     </div>

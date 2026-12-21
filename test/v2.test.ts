@@ -175,6 +175,11 @@ describe("v2 server", () => {
     expect(home.goals.length).toBeGreaterThanOrEqual(4);
     expect(home.game.streak.current).toBeGreaterThan(0);
     expect(home.payouts.totals.lateCount).toBeGreaterThanOrEqual(0);
+    expect(home.todayWork.atRisk).toBeGreaterThan(0);
+    expect(home.todayWork.underwriting).toBeGreaterThanOrEqual(0);
+    expect(home.todayWork.followUpsDue).toBeGreaterThanOrEqual(0);
+    expect(home.production.month.totalAp).toBeGreaterThanOrEqual(0);
+    expect(home.production.ytd.dealsInPeriod).toBeGreaterThanOrEqual(home.production.month.dealsInPeriod);
     const rates = await sql.all<{ is_example: number }>("SELECT is_example FROM commission_rates WHERE agent_id = ?", [casey!.id]);
     expect(rates.length).toBeGreaterThan(0);
     expect(rates.every((row) => row.is_example === 1)).toBe(true);

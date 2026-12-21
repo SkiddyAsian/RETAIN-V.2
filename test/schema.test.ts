@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_CONTROL_SQL, AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import { ACCOUNT_CONTROL_SQL, AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, QUERY_INDEX_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
 
 describe("schema", () => {
   it("keeps the Wrangler migration file identical to the runtime schema", () => {
@@ -77,5 +77,12 @@ describe("schema", () => {
     const file = readFileSync(new URL("../migrations/0020_recruit_board.sql", import.meta.url), "utf8").trim();
     expect(file).toBe(RECRUIT_BOARD_SQL);
     expect(file).toContain("CREATE TABLE IF NOT EXISTS");
+  });
+
+  it("keeps the query index migration identical to the runtime schema", () => {
+    const file = readFileSync(new URL("../migrations/0021_query_indexes.sql", import.meta.url), "utf8").trim();
+    expect(file).toBe(QUERY_INDEX_SQL);
+    expect(file).toContain("idx_policies_agent_pipeline");
+    expect(file).toContain("idx_retention_follow_up");
   });
 });

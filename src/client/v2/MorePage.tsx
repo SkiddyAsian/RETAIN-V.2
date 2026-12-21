@@ -9,7 +9,7 @@ export function MorePage() {
   const groups = moreGroups(canManage, Boolean(agent?.platformOwner));
   return (
     <div>
-      <PageHead eyebrow="Everything else" title="All tools" />
+      <PageHead eyebrow="More" title="All tools" />
       <div className="space-y-5">
         {groups.map((group, groupIndex) => (
           <section key={group.title} className="v2-rise" style={{ animationDelay: `${groupIndex * 50}ms` }}>

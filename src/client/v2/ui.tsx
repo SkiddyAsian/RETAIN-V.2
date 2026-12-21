@@ -14,7 +14,7 @@ export function compact(value: number): string {
 }
 
 export function pct(value: number | null | undefined): string {
-  return value == null || !Number.isFinite(value) ? "n/a" : `${Math.round(value * 100)}%`;
+  return value == null || !Number.isFinite(value) ? "Not set" : `${Math.round(value * 100)}%`;
 }
 
 export function day(iso: string | null | undefined, withYear = false): string {

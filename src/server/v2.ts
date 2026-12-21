@@ -684,6 +684,30 @@ export async function homeData(sql: Sql, agentId: string, today: string, now: st
     "SELECT dials, answers, presentations, appointments, lead_spend, deposits FROM daily_kpis WHERE agent_id = ? AND day = ?",
     [agentId, today],
   );
+  const retention = await listRetention(sql, agentId);
+  const chargebacks = await chargebackImpact(sql, agentId, today);
+  const productionDeals = me.deals
+    .filter((deal) => deal.pipeline_status)
+    .map((deal) => ({
+      id: deal.id,
+      clientName: deal.client_name,
+      carrier: deal.carrier,
+      product: deal.product,
+      policyNumber: deal.policy_number,
+      pipeline: deal.pipeline_status,
+      soldDate: soldDay(deal),
+      annualPremium: deal.annual_premium,
+      monthlyPremium: deal.monthly_premium,
+    }));
+  const lite = (period: ProductionPeriod) => {
+    const item = summarizeProduction(productionDeals, today, period);
+    return { label: item.label, totalAp: item.totalAp, dealsInPeriod: item.dealsInPeriod, avgMonthlyPremium: item.avgMonthlyPremium };
+  };
+  const goalOf = (metric: string) => {
+    const goal = me.goals.find((item) => item.metric === metric && item.period === "month");
+    return goal && goal.target > 0 ? { target: goal.target, actual: goal.actual } : null;
+  };
+  const prevMonthEnd = addDays(`${today.slice(0, 7)}-01`, -1);
   return {
     today,
     todayKpi: {
@@ -702,6 +726,30 @@ export async function homeData(sql: Sql, agentId: string, today: string, now: st
     payouts: { next: payouts.next.slice(0, 4), totals: payouts.totals, late: payouts.late.slice(0, 4) },
     team,
     nudges: { approvedStale, atRisk, lateCount: payouts.totals.lateCount },
+    todayWork: {
+      atRisk,
+      underwriting: me.deals.filter((deal) => deal.pipeline_status === "Underwriting").length,
+      followUpsDue: retentionSummary(retention, today).due,
+      chargebacksThisMonth: chargebacks.monthCount,
+      chargebackRisk: me.metrics.chargebackRisk,
+      approvedStale: approvedStale.length,
+      latePayouts: payouts.totals.lateCount,
+    },
+    production: {
+      month: lite("month"),
+      ytd: lite("ytd"),
+      compare: {
+        prevMonth: (() => {
+          const item = summarizeProduction(productionDeals, prevMonthEnd, "month");
+          return { label: item.label, totalAp: item.totalAp, dealsInPeriod: item.dealsInPeriod, avgMonthlyPremium: item.avgMonthlyPremium };
+        })(),
+        priorYtd: (() => {
+          const item = summarizeProduction(productionDeals, `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`, "ytd");
+          return { label: item.label, totalAp: item.totalAp, dealsInPeriod: item.dealsInPeriod, avgMonthlyPremium: item.avgMonthlyPremium };
+        })(),
+      },
+      goals: { premiumMonth: goalOf("premium"), policiesMonth: goalOf("policies") },
+    },
     rates: (await listRates(sql, agentId)).length,
     commission: await commissionTotals(sql, agentId),
   };

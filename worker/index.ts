@@ -73,7 +73,7 @@ import { readSettings, saveSettings } from "../src/server/settings";
 import { changeOwnPassword, updateOwnProfile } from "../src/server/self-account";
 import { addCatalogProduct, addExpense, attention, listCatalog, listDeals, markIssuePaid, setGoal, submitDeal, tracker, updateDeal, upsertKpi, ensureCatalog } from "../src/server/desk";
 import { addContact, addTask, crmBoard, leaderboard, licenseTable, listDirectory as listCarrierDirectory, listWorksheets, saveWorksheet, toggleTask, updateDirectory, updateLicenseRow } from "../src/server/workspace";
-import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, QUERY_INDEX_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
 import {
   consumeEmailVerification,
   emailVerificationActive,
@@ -2314,6 +2314,7 @@ async function ensureSchema(env: Env) {
     );
   }
   await runSql(env, RECRUIT_BOARD_SQL);
+  await runSql(env, QUERY_INDEX_SQL);
   const controls = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'").first();
   if (!controls) {
     const columns = await env.DB.prepare("PRAGMA table_info(agents)").all<{ name: string }>();

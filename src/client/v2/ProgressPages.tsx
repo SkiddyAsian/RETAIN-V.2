@@ -79,9 +79,9 @@ export function ProgressPage() {
           <Stat label="Close rate" value={pct(data.metrics.closeRate)} />
           <Stat label="Placement" value={pct(data.metrics.placementRate)} />
           <Stat label="Persistency" value={pct(data.metrics.persistency)} />
-          <Stat label="CPA" value={data.metrics.cpa == null ? "n/a" : money(data.metrics.cpa)} />
+          <Stat label="CPA" value={data.metrics.cpa == null ? "Not set" : money(data.metrics.cpa)} />
           <Stat label="ROI" value={pct(data.metrics.roi)} />
-          <Stat label="Avg premium" value={data.metrics.avgPremium == null ? "n/a" : money(data.metrics.avgPremium)} />
+          <Stat label="Avg premium" value={data.metrics.avgPremium == null ? "Not set" : money(data.metrics.avgPremium)} />
           <Stat label="Chargeback risk" value={<span className="capitalize">{data.metrics.chargebackRisk.level}</span>} hint={money(data.metrics.chargebackRisk.amount)} />
           <Stat label="Badges" value={`${g.badges.filter((badge) => badge.earned).length}/${g.badges.length}`} />
         </div>

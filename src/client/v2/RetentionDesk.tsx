@@ -110,7 +110,6 @@ export function RetentionDesk() {
         title={<>Retention <span className="v2-gold-text">desk</span></>}
         right={
           <div className="flex flex-wrap gap-2">
-            <Link to="/retention/overview" className="v2-tap inline-flex h-9 items-center rounded-xl border border-line px-3 text-sm text-muted hover:text-ink">Classic overview</Link>
             <Button size="sm" onClick={() => { setFormError(""); setEditing({ id: null, draft: blank() }); }} data-testid="add-client"><Plus className="h-4 w-4" /> Add client</Button>
           </div>
         }

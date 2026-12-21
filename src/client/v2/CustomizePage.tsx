@@ -164,7 +164,7 @@ export function CustomizePage() {
 
         <Card delay={160}>
           <h2 className="font-semibold text-ink">Navigation</h2>
-          <p className="mt-1 text-xs text-muted">Reorder or hide tabs. Home and Everything else always stay, so nothing gets lost.</p>
+          <p className="mt-1 text-xs text-muted">Reorder or hide tabs. Home and More always stay, so nothing gets lost.</p>
           <ul className="mt-3 space-y-1.5" data-testid="nav-list">
             {navOrder.map((id, index) => {
               const meta = NAV_TABS.find((item) => item.id === id)!;
