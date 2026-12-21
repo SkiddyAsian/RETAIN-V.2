@@ -73,7 +73,7 @@ describe("daily production aggregation", () => {
 });
 
 describe("preferences", () => {
-  it("defaults to the violet theme and keeps Home and Everything else", () => {
+  it("defaults to the obsidian theme and keeps Home and More", () => {
     const prefs = sanitizePrefs({ theme: 99, nav: { hidden: ["home", "more", "arena"], order: ["arena", "bogus", "home"] }, accent: "nope" });
     expect(prefs.theme).toBe(defaultPrefs().theme);
     expect(prefs.theme).toBe(6);

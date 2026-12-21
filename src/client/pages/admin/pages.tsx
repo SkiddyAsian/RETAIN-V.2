@@ -655,7 +655,7 @@ export function AccountDetailPage() {
                   <li key={item.id} className="rounded-lg bg-paper px-3 py-2">
                     {item.action} · {item.actor_email ?? "Owner"} · {item.created_at.slice(0, 16).replace("T", " ")}
                     {item.note ? ` · ${item.note}` : ""}
-                    {item.old_value || item.new_value ? <span className="mt-1 block text-xs text-muted">{item.old_value || "—"} → {item.new_value || "—"}</span> : null}
+                    {item.old_value || item.new_value ? <span className="mt-1 block text-xs text-muted">{item.old_value || "None"} to {item.new_value || "None"}</span> : null}
                   </li>
                 )) : <li className="text-muted">No admin actions for this account yet.</li>}
               </ul>

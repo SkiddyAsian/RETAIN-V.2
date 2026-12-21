@@ -16,7 +16,7 @@ export const NAV_META: Record<NavId, NavItem> = {
   arena: { id: "arena", to: "/arena", label: "Arena", icon: Swords },
   progress: { id: "progress", to: "/progress", label: "My Progress", icon: LineChart, end: true },
   team: { id: "team", to: "/team", label: "Team", icon: Users },
-  more: { id: "more", to: "/more", label: "Everything else", icon: Grid2x2 },
+  more: { id: "more", to: "/more", label: "More", icon: Grid2x2 },
 };
 
 export type MoreItem = { to: string; label: string; icon: LucideIcon; hint?: string };
@@ -27,27 +27,24 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
     {
       title: "Sales",
       items: [
-        { to: "/production", label: "Personal Production", icon: TrendingUp, hint: "Total AP, average monthly premium, deals this month" },
-        { to: "/leaderboard", label: "Leaderboard", icon: Trophy, hint: "Podium, rank movement, individual or team" },
-        { to: "/pipeline", label: "My Pipeline", icon: GitBranch, hint: "Underwriting, approved, issue paid" },
-        { to: "/book", label: "Book of Business", icon: Library, hint: "Mark issue paid" },
-        { to: "/tracker", label: "Tracker", icon: ClipboardList, hint: "Heatmap, expenses, P&L" },
-        { to: "/leaderboard/classic", label: "Classic leaderboard", icon: Trophy },
+        { to: "/pipeline", label: "Pipeline", icon: GitBranch, hint: "Underwriting, approved, and issue paid" },
+        { to: "/production", label: "Production", icon: TrendingUp, hint: "Total AP, average monthly premium, deals this month" },
+        { to: "/book", label: "Book of business", icon: Library, hint: "Search, edit, and mark issue paid" },
+        { to: "/leaderboard", label: "Leaderboard", icon: Trophy, hint: "Rank, podium, individual or team" },
+        { to: "/tracker", label: "Tracker", icon: ClipboardList, hint: "Activity, expenses, and profit" },
         { to: "/agency", label: "Agency HQ", icon: Crown, hint: "Your month and your team, in plain words" },
-        ...(canManage ? [{ to: "/hq", label: "Agency details (classic)", icon: LayoutDashboard, hint: "End of day, recruiting, full tables" }] : []),
       ],
     },
     {
       title: "Retention",
       items: [
-        { to: "/retention", label: "Retention desk", icon: Shield, hint: "Clients, status, follow-ups" },
+        { to: "/retention", label: "Retention", icon: Shield, hint: "Clients, status, and follow-ups" },
+        { to: "/at-risk", label: "Lapses and at risk", icon: ShieldAlert, hint: "Failed drafts, lapsed, and grace ending" },
         { to: "/chargebacks", label: "Chargebacks", icon: RotateCcw, hint: "Log and total chargebacks" },
-        { to: "/retention/overview", label: "Retention overview (classic)", icon: Shield },
-        { to: "/at-risk", label: "At risk", icon: ShieldAlert },
-        { to: "/pending", label: "Pending issuance", icon: BarChart3 },
-        { to: "/follow-ups", label: "Follow-ups", icon: MessageSquare, hint: "Approve and send texts" },
-        { to: "/messages", label: "Messages", icon: Mail },
+        { to: "/follow-ups", label: "Follow-up texts", icon: MessageSquare, hint: "Approve and send texts" },
+        { to: "/pending", label: "Pending policies", icon: BarChart3, hint: "Pending and pending issuance" },
         { to: "/va-desk", label: "VA Desk", icon: LifeBuoy, hint: "Work orders for your virtual assistants" },
+        { to: "/messages", label: "Messages", icon: Mail },
         { to: "/documents", label: "Documents", icon: FileText, hint: "Packets and surrender forms" },
         { to: "/alerts", label: "Alerts", icon: Bell },
       ],
@@ -59,6 +56,7 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
         { to: "/licensing", label: "Licensing Center", icon: Award },
         { to: "/worksheet", label: "Client Worksheet", icon: FileSpreadsheet },
         { to: "/import", label: "Import CSV", icon: Upload },
+        { to: "/coach", label: "Palace Coach", icon: LifeBuoy, hint: "Ask what to do next on a deal or a save" },
       ],
     },
     {
@@ -67,6 +65,14 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
         { to: "/customize", label: "Customize", icon: SlidersHorizontal, hint: "Theme, accent, widgets, custom fields" },
         { to: "/account", label: "My Account", icon: Settings },
         ...(canManage ? [{ to: "/branding", label: "Branding", icon: Palette }, { to: "/settings", label: "Settings", icon: Settings }] : []),
+      ],
+    },
+    {
+      title: "Older views",
+      items: [
+        { to: "/leaderboard/classic", label: "Classic leaderboard", icon: Trophy, hint: "The earlier leaderboard layout" },
+        { to: "/retention/overview", label: "Classic retention overview", icon: Shield, hint: "The earlier retention summary" },
+        ...(canManage ? [{ to: "/hq", label: "Classic agency details", icon: LayoutDashboard, hint: "End of day, recruiting, full tables" }] : []),
       ],
     },
     ...(platformOwner

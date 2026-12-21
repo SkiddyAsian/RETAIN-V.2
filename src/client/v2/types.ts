@@ -58,6 +58,24 @@ export type Home = {
   payouts: { next: PayoutItem[]; totals: PayoutTotals; late: PayoutItem[] };
   team: null | { name: string; role: string; goals: Goal[]; roster: { id: string; name: string; premium: number; deals: number; goal: number; percent: number; streak: number }[] };
   nudges: { approvedStale: { id: string; clientName: string; carrier: string; approvedAt: string }[]; atRisk: number; lateCount: number };
+  todayWork: {
+    atRisk: number;
+    underwriting: number;
+    followUpsDue: number;
+    chargebacksThisMonth: number;
+    chargebackRisk: Metrics["chargebackRisk"];
+    approvedStale: number;
+    latePayouts: number;
+  };
+  production: {
+    month: { label: string; totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null };
+    ytd: { label: string; totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null };
+    compare: {
+      prevMonth: { label: string; totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null };
+      priorYtd: { label: string; totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null };
+    };
+    goals: { premiumMonth: { target: number; actual: number } | null; policiesMonth: { target: number; actual: number } | null };
+  };
   rates: number;
   commission: { expectedTotal: number; advance: number; remaining: number; paid: number; deals: number; missingRate: number; compLabel: string; terms?: { months: number; label: string; deals: number; advance: number; remaining: number }[] };
 };

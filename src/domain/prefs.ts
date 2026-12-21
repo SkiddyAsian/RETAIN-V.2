@@ -45,30 +45,36 @@ export const WIDGETS = [
   { id: "team", label: "Team" },
   { id: "coach", label: "Ask Palace Coach" },
 ] as const;
+const DEFAULT_HIDDEN_WIDGETS: WidgetId[] = ["nudges", "level"];
 export type WidgetId = (typeof WIDGETS)[number]["id"];
 
-/** Tabs the user can reorder or hide. Home and Everything else are always kept. */
+/** Tabs the user can reorder or hide. Home and More are always kept. */
 export const NAV_TABS = [
   { id: "home", label: "Home", locked: true },
-  { id: "agency", label: "Agency HQ" },
-  { id: "production", label: "Production" },
   { id: "pipeline", label: "Pipeline" },
-  { id: "leaderboard", label: "Leaderboard" },
-  { id: "payouts", label: "Payouts" },
   { id: "retention", label: "Retention" },
-  { id: "va", label: "VA Desk" },
   { id: "chargebacks", label: "Chargebacks" },
+  { id: "va", label: "VA Desk" },
+  { id: "payouts", label: "Payouts" },
+  { id: "production", label: "Production" },
+  { id: "agency", label: "Agency HQ" },
+  { id: "leaderboard", label: "Leaderboard" },
+  { id: "team", label: "Team" },
   { id: "arena", label: "Arena" },
   { id: "progress", label: "My Progress" },
-  { id: "team", label: "Team" },
-  { id: "more", label: "Everything else", locked: true },
+  { id: "more", label: "More", locked: true },
 ] as const;
 export const NAV_GROUPS: { label: string; ids: NavId[] }[] = [
-  { label: "Core", ids: ["home", "agency", "production", "pipeline", "retention"] },
-  { label: "Ops", ids: ["va", "payouts", "chargebacks"] },
-  { label: "Team", ids: ["leaderboard", "arena", "progress", "team"] },
-  { label: "System", ids: ["more"] },
+  { label: "Today", ids: ["home"] },
+  { label: "Sales", ids: ["pipeline", "production"] },
+  { label: "Retention", ids: ["retention", "chargebacks", "va"] },
+  { label: "Money", ids: ["payouts"] },
+  { label: "Team", ids: ["agency", "leaderboard", "team", "arena", "progress"] },
+  { label: "More", ids: ["more"] },
 ];
+const DEFAULT_HIDDEN_NAV: NavId[] = ["arena", "progress"];
+/** Last default sidebar, before daily work moved ahead of Agency HQ and Production. */
+export const PREVIOUS_DEFAULT_NAV = ["home", "agency", "production", "pipeline", "leaderboard", "payouts", "retention", "va", "chargebacks", "arena", "progress", "team", "more"] as const;
 export type NavId = (typeof NAV_TABS)[number]["id"];
 
 export type Prefs = {
@@ -88,8 +94,8 @@ export function defaultPrefs(): Prefs {
     accent: null,
     intensity: "deep",
     density: "comfortable",
-    widgets: { order: WIDGETS.map((item) => item.id), hidden: [] },
-    nav: { order: NAV_TABS.map((item) => item.id), hidden: [] },
+    widgets: { order: WIDGETS.map((item) => item.id), hidden: [...DEFAULT_HIDDEN_WIDGETS] },
+    nav: { order: NAV_TABS.map((item) => item.id), hidden: [...DEFAULT_HIDDEN_NAV] },
     productionPeriod: "month",
     animations: true,
   };
@@ -201,6 +207,14 @@ function pickSet<T extends string>(input: unknown, all: readonly T[]): T[] {
   return [...new Set(input.filter((value): value is T => typeof value === "string" && (all as readonly string[]).includes(value)))];
 }
 
+/** Saved layouts that still match the last default get the shorter daily sidebar. Custom orders stay as saved. */
+function withSimplerDefaultNav(rawOrder: unknown, rawHidden: unknown, order: NavId[], hidden: NavId[]): { order: NavId[]; hidden: NavId[] } {
+  if (!Array.isArray(rawOrder) || rawOrder.length !== PREVIOUS_DEFAULT_NAV.length) return { order, hidden };
+  if (!rawOrder.every((id, index) => id === PREVIOUS_DEFAULT_NAV[index])) return { order, hidden };
+  if (Array.isArray(rawHidden) && rawHidden.length) return { order, hidden };
+  return { order: defaultPrefs().nav.order, hidden: defaultPrefs().nav.hidden };
+}
+
 /** Always returns a complete, valid Prefs. Unknown keys are dropped and bad values fall back to defaults. */
 export function sanitizePrefs(input: unknown): Prefs {
   const base = defaultPrefs();
@@ -209,7 +223,7 @@ export function sanitizePrefs(input: unknown): Prefs {
   const widgets = (raw.widgets ?? {}) as Record<string, unknown>;
   const nav = (raw.nav ?? {}) as Record<string, unknown>;
   const lockedNav = NAV_TABS.filter((tab) => "locked" in tab && tab.locked).map((tab) => tab.id) as NavId[];
-  const hiddenNav = pickSet(nav.hidden, NAV_TABS.map((tab) => tab.id) as NavId[]).filter((id) => !lockedNav.includes(id));
+  const hiddenNav = (nav.hidden == null && nav.order == null ? [...DEFAULT_HIDDEN_NAV] : pickSet(nav.hidden, NAV_TABS.map((tab) => tab.id) as NavId[])).filter((id) => !lockedNav.includes(id));
   return {
     theme: ([1, 2, 3, 4, 5, 6] as number[]).includes(theme) ? (theme as ThemeId) : base.theme,
     accent: isHexColor(raw.accent) ? safeAccent(raw.accent).value : null,
@@ -217,12 +231,12 @@ export function sanitizePrefs(input: unknown): Prefs {
     density: (DENSITIES as readonly unknown[]).includes(raw.density) ? (raw.density as Density) : base.density,
     widgets: {
       order: pickOrder(widgets.order, WIDGETS.map((item) => item.id) as WidgetId[]),
-      hidden: pickSet(widgets.hidden, WIDGETS.map((item) => item.id) as WidgetId[]),
+      hidden: raw.widgets == null ? [...DEFAULT_HIDDEN_WIDGETS] : pickSet(widgets.hidden, WIDGETS.map((item) => item.id) as WidgetId[]),
     },
-    nav: {
-      order: withPipelineAfterProduction(nav.order, withVaDesk(nav.order, withAgencyAfterHome(nav.order, pickOrder(nav.order, NAV_TABS.map((tab) => tab.id) as NavId[])))),
-      hidden: hiddenNav,
-    },
+    nav: (() => {
+      const order = withPipelineAfterProduction(nav.order, withVaDesk(nav.order, withAgencyAfterHome(nav.order, pickOrder(nav.order, NAV_TABS.map((tab) => tab.id) as NavId[]))));
+      return withSimplerDefaultNav(nav.order, nav.hidden, order, hiddenNav);
+    })(),
     productionPeriod: (PRODUCTION_PERIODS as readonly unknown[]).includes(raw.productionPeriod) ? (raw.productionPeriod as ProductionPeriod) : base.productionPeriod,
     animations: typeof raw.animations === "boolean" ? raw.animations : base.animations,
   };

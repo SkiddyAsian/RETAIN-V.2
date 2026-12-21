@@ -29,8 +29,8 @@ const policy = (patch: Partial<BoardPolicy> & Pick<BoardPolicy, "pipeline" | "an
 describe("pipeline board", () => {
   it("places Pipeline in the sidebar after Production, including saved orders from before it existed", () => {
     const fresh = defaultPrefs().nav.order;
-    expect(fresh[fresh.indexOf("production") + 1]).toBe("pipeline");
-    expect(fresh.slice(0, 2)).toEqual(["home", "agency"]);
+    expect(fresh.slice(0, 3)).toEqual(["home", "pipeline", "retention"]);
+    expect(defaultPrefs().nav.hidden).toEqual(["arena", "progress"]);
     const old = sanitizePrefs({ nav: { order: ["home", "production", "arena"] } });
     expect(old.nav.order).toContain("pipeline");
     expect(old.nav.order.indexOf("agency")).toBe(1);
@@ -40,6 +40,9 @@ describe("pipeline board", () => {
     expect(kept.nav.order).toContain("pipeline");
     const migrated = sanitizePrefs({ nav: { order: ["home", "agency", "production", "leaderboard", "payouts", "retention", "va", "chargebacks", "arena", "progress", "team", "more"] } });
     expect(migrated.nav.order[migrated.nav.order.indexOf("production") + 1]).toBe("pipeline");
+    const previousDefault = sanitizePrefs({ nav: { order: ["home", "agency", "production", "pipeline", "leaderboard", "payouts", "retention", "va", "chargebacks", "arena", "progress", "team", "more"], hidden: [] } });
+    expect(previousDefault.nav.order.slice(0, 3)).toEqual(["home", "pipeline", "retention"]);
+    expect(previousDefault.nav.hidden).toEqual(["arena", "progress"]);
   });
 
   it("describes coverage as life insurance and never supplemental", () => {

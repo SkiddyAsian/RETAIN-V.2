@@ -114,9 +114,9 @@ function CommissionBlock({ snap }: { snap: DealSnapshot }) {
     ["Board product", snap.boardProduct ?? "Your own rate"],
     ["Rate on annual premium", snap.rate != null ? `${snap.rate}%` : "No rate"],
     ["Advance term", snap.advanceLabel ?? "9-month advance"],
-    [snap.advanceMonths === 0 ? "Advance" : `Advance (${termPercent(snap.advanceMonths)}%)`, snap.advance != null ? money(snap.advance, true) : "n/a"],
-    [`Paid as earned (${100 - termPercent(snap.advanceMonths)}%)`, snap.backend != null ? money(snap.backend, true) : "n/a"],
-    ["Total expected commission", snap.commission != null ? money(snap.commission, true) : "n/a"],
+    [snap.advanceMonths === 0 ? "Advance" : `Advance (${termPercent(snap.advanceMonths)}%)`, snap.advance != null ? money(snap.advance, true) : "Not set"],
+    [`Paid as earned (${100 - termPercent(snap.advanceMonths)}%)`, snap.backend != null ? money(snap.backend, true) : "Not set"],
+    ["Total expected commission", snap.commission != null ? money(snap.commission, true) : "Not set"],
   ];
   return (
     <div className="mt-4 rounded-xl border border-teal/40 bg-teal/5 p-3" data-testid="deal-commission">
