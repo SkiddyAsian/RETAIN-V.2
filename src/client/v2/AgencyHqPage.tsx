@@ -4,7 +4,21 @@ import { ArrowRight, CalendarClock, ChevronDown, Crown, Flame, HeartHandshake, L
 import { cn } from "../lib/cn";
 import type { Mood, Todo } from "../../domain/agencyHq";
 import { Particles, firstTimeThisSession, useMotion } from "./motion";
-import { Confetti, Empty, Eyebrow, money, useApi } from "./ui";
+import { pipelineDispositionOptions } from "../../domain/disposition";
+import { isPipelineStatus } from "../../domain/pipeline";
+import { ApiError, api } from "../lib/api";
+import { InlineDisposition } from "./InlineDisposition";
+import { Confetti, Empty, Eyebrow, money, refreshAll, useApi } from "./ui";
+
+type ClientDeal = {
+  id: string;
+  agentName: string;
+  viewOnly: boolean;
+  clientName: string;
+  carrier: string;
+  pipeline: string;
+  soldDate: string;
+};
 
 type Person = {
   id: string;
@@ -306,6 +320,59 @@ function Section({ children, id }: { children: ReactNode; id?: string }) {
   return <div className="space-y-4" id={id}>{children}</div>;
 }
 
+function ClientDeals() {
+  const [rows, setRows] = useState<ClientDeal[] | null>(null);
+  const [error, setError] = useState("");
+  const load = () => api<{ policies: ClientDeal[] }>("/api/agency/policies?timeframe=all").then((result) => { setRows(result.policies.filter((row) => isPipelineStatus(row.pipeline))); setError(""); }).catch(() => setError("Could not load client deals."));
+  useEffect(() => {
+    void load();
+    const bump = () => void load();
+    window.addEventListener("retain:refresh", bump);
+    return () => window.removeEventListener("retain:refresh", bump);
+  }, []);
+  return (
+    <Section id="clients">
+      <div data-testid="agency-clients">
+        <h2 className="font-display text-3xl text-ink">Client deals</h2>
+        <p className="mt-1 text-base text-muted">Hover or tap a disposition to edit it. Downline rows stay view only. Stage changes stay with the writing agent.</p>
+        {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
+        {!rows ? <div className="mt-4 h-32 animate-pulse rounded-2xl bg-line/40" /> : rows.length === 0 ? <p className="mt-3 text-sm text-muted">No client deals in this book yet.</p> : (
+          <div className="mt-4 overflow-x-auto rounded-2xl border border-line">
+            <table className="v2-table w-full min-w-[36rem] text-left text-sm">
+              <thead className="v2-th"><tr><th className="px-3 py-2">Client</th><th className="px-3 py-2">Agent</th><th className="px-3 py-2">Carrier</th><th className="px-3 py-2">Disposition</th></tr></thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id} className="group border-t border-line/70" data-testid="agency-client-row">
+                    <td className="px-3 py-2 text-ink">{row.clientName}<span className="block text-[11px] text-muted">{row.soldDate}</span></td>
+                    <td className="px-3 py-2 text-muted">{row.agentName}{row.viewOnly ? " · view only" : ""}</td>
+                    <td className="px-3 py-2 text-muted">{row.carrier || "No carrier"}</td>
+                    <td className="px-3 py-2">
+                      <InlineDisposition
+                        value={row.pipeline}
+                        options={pipelineDispositionOptions(row.pipeline)}
+                        label={`Disposition for ${row.clientName}`}
+                        disabled={row.viewOnly || !isPipelineStatus(row.pipeline) || row.pipeline === "Cancelled"}
+                        onSave={async (next) => {
+                          try {
+                            await api(`/api/deals/${row.id}`, { method: "PATCH", body: JSON.stringify({ pipeline: next }) });
+                            refreshAll();
+                          } catch (caught) {
+                            throw new Error(caught instanceof ApiError ? caught.message : "Could not update that deal.");
+                          }
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+
 export function AgencyHqPage() {
   const { data, error } = useApi<Data>("/api/v2/agency-hq");
   if (error) return <Empty>{error}</Empty>;
@@ -318,6 +385,7 @@ export function AgencyHqPage() {
       </header>
       <Hero me={data.me} />
       <TodayList todos={data.todos} />
+      <ClientDeals />
       {data.hasTeam ? (
         <>
           <TeamTogether group={data.group} />

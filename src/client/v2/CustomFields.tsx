@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { withoutLeadSource } from "../../domain/disposition";
 import type { CustomField } from "../../domain/prefs";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog";
@@ -25,11 +26,12 @@ export function useCustomFields(enabled = true) {
 }
 
 export function CustomFieldInputs({ fields, values, onChange, idPrefix = "cf" }: { fields: CustomField[]; values: Record<string, string>; onChange: (next: Record<string, string>) => void; idPrefix?: string }) {
-  if (!fields.length) return null;
+  const shown = withoutLeadSource(fields);
+  if (!shown.length) return null;
   const set = (id: string, value: string) => onChange({ ...values, [id]: value });
   return (
     <div className="mt-3 grid gap-3 sm:grid-cols-2" data-testid="custom-field-inputs">
-      {fields.map((field) => {
+      {shown.map((field) => {
         const id = `${idPrefix}-${field.id}`;
         return (
           <div key={field.id} className="min-w-0">
@@ -87,17 +89,17 @@ export function DealDetailsDialog({ deal, fields, values, editable, onClose, onS
         <DialogTitle>Deal details</DialogTitle>
         <DialogDescription>{deal ? `${deal.clientName} · ${deal.carrier || "No carrier"} · sold ${deal.soldDate}` : ""}</DialogDescription>
         {deal?.snapshot ? <CommissionBlock snap={deal.snapshot} /> : null}
-        {fields.length === 0 ? (
+        {withoutLeadSource(fields).length === 0 ? (
           deal?.snapshot ? null : <p className="mt-4 text-sm text-muted">No custom fields yet. Add some in Customize and they show up here.</p>
         ) : editable ? (
           <CustomFieldInputs fields={fields} values={draft} onChange={setDraft} idPrefix="detail" />
         ) : (
           <dl className="mt-4 grid gap-2 text-sm">
-            {fields.map((field) => <div key={field.id} className="flex justify-between gap-3 border-b border-line/60 pb-1"><dt className="text-muted">{field.label}</dt><dd className="text-ink">{values[field.id] || "Not set"}</dd></div>)}
+            {withoutLeadSource(fields).map((field) => <div key={field.id} className="flex justify-between gap-3 border-b border-line/60 pb-1"><dt className="text-muted">{field.label}</dt><dd className="text-ink">{values[field.id] || "Not set"}</dd></div>)}
           </dl>
         )}
         {error ? <p className="mt-2 text-sm text-danger">{error}</p> : null}
-        {editable && fields.length ? <Button className="mt-4 w-full" disabled={pending} onClick={() => void save()}>{pending ? "Saving..." : "Save details"}</Button> : null}
+        {editable && withoutLeadSource(fields).length ? <Button className="mt-4 w-full" disabled={pending} onClick={() => void save()}>{pending ? "Saving..." : "Save details"}</Button> : null}
       </DialogContent>
     </Dialog>
   );

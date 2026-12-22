@@ -1,3 +1,4 @@
+import { withoutLeadSource } from "./disposition";
 import { hasPremium } from "./values";
 
 export const PRODUCTION_PERIODS = ["month", "ytd", "all"] as const;
@@ -220,7 +221,7 @@ export function productionCsv(input: {
   chargebackMonth?: number;
 }): string {
   const s = input.summary;
-  const extra = input.custom?.fields ?? [];
+  const extra = withoutLeadSource(input.custom?.fields ?? []);
   const lines = [
     "Palace Desk personal production",
     `Agent,${csv(input.agentName)}`,

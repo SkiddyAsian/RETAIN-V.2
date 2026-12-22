@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowDownRight, ArrowUpRight, Award, Crown, Download, Flame, Image as ImageIcon, RotateCcw, Share2, Sparkles, Star, TrendingUp, Zap } from "lucide-react";
+import { withoutLeadSource } from "../../domain/disposition";
 import { productionCsv, type DailyPoint, type ProductionDealInput, type ProductionPeriod, type ProductionSummary } from "../../domain/production";
 import { THEME_ACCENTS, type CustomField } from "../../domain/prefs";
 import { DEFAULT_ACCENT } from "../../domain/brand";
@@ -159,7 +160,7 @@ export function ProductionPage() {
       generatedOn: data.today,
       summary: data.summary,
       deals: data.deals,
-      custom: { fields: data.customFields, values: { ...data.customValues, ...localValues } },
+      custom: { fields: withoutLeadSource(data.customFields), values: { ...data.customValues, ...localValues } },
       chargebackMonth: data.chargebacks.month,
     });
     downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), cardFileName(data.agent.name, data.summary.label).replace(/\.png$/, ".csv").replace("month-card", "production"));
@@ -181,7 +182,7 @@ export function ProductionPage() {
   const bestMonth = m.months.reduce((best, row) => (row.premium > (best?.premium ?? -1) ? row : best), m.months[0]);
   const title = data.you ? "Your production" : `${data.agent.name}'s production`;
   const values = { ...data.customValues, ...localValues };
-  const custom = data.customFields;
+  const custom = withoutLeadSource(data.customFields);
   const monthBest = m.bestDay;
 
   const ticker: { icon: typeof Flame; text: string }[] = [

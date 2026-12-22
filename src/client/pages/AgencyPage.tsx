@@ -3,7 +3,11 @@ import { Notice } from "../components/Shell";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { ApiError, api } from "../lib/api";
+import { pipelineDispositionOptions } from "../../domain/disposition";
+import { isPipelineStatus } from "../../domain/pipeline";
 import { formatMoney, formatPremium, missingPremiumLabel } from "../../domain/values";
+import { InlineDisposition } from "../v2/InlineDisposition";
+import { refreshAll } from "../v2/ui";
 
 type Summary = {
   premium: number;
@@ -144,7 +148,7 @@ export function AgencyPage() {
             <thead className="text-xs uppercase text-muted"><tr>{["Sold", "Rep", "Client", "AP", "Carrier", "Product", "Policy #", "Status"].map((label) => <th key={label} className="px-2 py-2">{label}</th>)}</tr></thead>
             <tbody>
               {policies.map((row) => (
-                <tr key={row.id} className="border-t border-line">
+                <tr key={row.id} className="group border-t border-line" data-testid="agency-policy-row">
                   <td className="px-2 py-2">{row.soldDate}</td>
                   <td>{row.agentName}{row.viewOnly ? " · view only" : ""}</td>
                   <td>{row.clientName}<div className="text-xs text-muted">{row.phone}</div></td>
@@ -152,7 +156,20 @@ export function AgencyPage() {
                   <td>{row.carrier}</td>
                   <td>{row.product}</td>
                   <td>{row.policyNumber}</td>
-                  <td>{row.pipeline}</td>
+                  <td>
+                    <InlineDisposition
+                      value={row.pipeline}
+                      options={pipelineDispositionOptions(row.pipeline)}
+                      label={`Disposition for ${row.clientName}`}
+                      disabled={row.viewOnly || !isPipelineStatus(row.pipeline) || row.pipeline === "Cancelled"}
+                      onSave={async (next) => {
+                        await api(`/api/deals/${row.id}`, { method: "PATCH", body: JSON.stringify({ pipeline: next }) });
+                        const result = await api<{ policies: Policy[] }>(`/api/agency/policies?timeframe=${frame}`);
+                        setPolicies(result.policies);
+                        refreshAll();
+                      }}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>
