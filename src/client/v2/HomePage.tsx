@@ -94,7 +94,7 @@ export function HomePage() {
     <div className="mt-4 space-y-3">
       {g.challenges.filter((c) => !c.done).slice(0, 2).map((challenge) => (
         <div key={challenge.id}>
-          <div className="flex justify-between text-xs"><span className="text-ink">{challenge.name}</span><span className="text-teal">+{challenge.xp} XP</span></div>
+          <div className="flex items-start justify-between gap-2 text-xs"><span className="min-w-0 text-ink">{challenge.name}</span><span className="shrink-0 text-teal">+{challenge.xp} XP</span></div>
           <Bar className="mt-1" value={challenge.progress / challenge.target} />
           <p className="mt-0.5 text-[11px] text-muted">{challenge.id === "premium" ? money(challenge.progress) : challenge.progress} of {challenge.id === "premium" ? money(challenge.target) : challenge.target}</p>
         </div>

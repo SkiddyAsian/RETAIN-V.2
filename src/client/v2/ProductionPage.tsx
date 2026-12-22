@@ -269,7 +269,7 @@ export function ProductionPage() {
           </div>
         </div>
         <div className="relative mt-3">
-          <div className="flex items-center justify-between text-[11px] text-muted"><span>Level {g.level}</span><span>{Math.max(0, g.xpNext - g.xp).toLocaleString()} XP to level {g.level + 1}</span></div>
+          <div className="flex items-start justify-between gap-2 text-[11px] text-muted"><span className="shrink-0">Level {g.level}</span><span className="min-w-0 text-right">{Math.max(0, g.xpNext - g.xp).toLocaleString()} XP to level {g.level + 1}</span></div>
           <div className="v2-stripe mt-1"><i style={{ width: `${Math.max(2, Math.min(100, (xpIn / xpSpan) * 100))}%` }} /><b style={{ left: `${Math.max(2, Math.min(100, (xpIn / xpSpan) * 100))}%` }} /></div>
         </div>
       </section>

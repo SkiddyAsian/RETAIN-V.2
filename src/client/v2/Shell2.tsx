@@ -258,10 +258,10 @@ function TopBar({ name, role, canManage, platformOwner, alerts }: { name: string
         ) : null}
       </div>
       <div className="ml-auto flex items-center gap-2">
-        <button type="button" onClick={() => window.dispatchEvent(new Event("retain:log"))} className="v2-tap hidden h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold text-muted hover:text-ink xl:flex">
+        <button type="button" onClick={() => window.dispatchEvent(new Event("retain:log"))} className="v2-tap hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line px-3 text-xs font-semibold text-muted hover:text-ink xl:flex">
           <Zap className="h-3.5 w-3.5 text-teal" /> Log today
         </button>
-        <button type="button" onClick={() => window.dispatchEvent(new Event("retain:deal"))} className="v2-tap hidden h-9 items-center gap-1.5 rounded-lg bg-teal px-3.5 text-[13px] font-bold text-[color:var(--color-on-accent)] lg:flex">
+        <button type="button" onClick={() => window.dispatchEvent(new Event("retain:deal"))} className="v2-tap hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-teal px-3.5 text-[13px] font-bold text-[color:var(--color-on-accent)] lg:flex">
           <Plus className="h-3.5 w-3.5" /> Add deal
         </button>
         <CarriersMenu />
@@ -273,7 +273,7 @@ function TopBar({ name, role, canManage, platformOwner, alerts }: { name: string
         <Link to="/customize" className="v2-icon-btn" aria-label="Customize" title="Customize"><SlidersHorizontal className="h-4 w-4" /></Link>
         <Link to="/account" className="ml-1 flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-3 hover:bg-white/[0.05]">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-[var(--g3)] to-[var(--g1)] text-sm font-semibold text-[color:var(--color-on-accent)]">{name.slice(0, 1).toUpperCase()}</span>
-          <span className="leading-tight"><span className="block text-sm font-medium text-ink">{name}</span><span className="block text-[10px] text-muted">{role}</span></span>
+          <span className="hidden min-w-0 leading-tight lg:block"><span className="block truncate text-sm font-medium text-ink">{name}</span><span className="block truncate text-[10px] text-muted">{role}</span></span>
         </Link>
       </div>
     </div>
