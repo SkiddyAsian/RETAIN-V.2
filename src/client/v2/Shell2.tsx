@@ -63,13 +63,15 @@ export function Shell2() {
   if (!agent) return <Navigate to="/login" replace />;
   if (onAdmin && !agent.platformOwner) return <Navigate to="/" replace />;
 
-  const canManage = agent.teamRole === "manager" || agent.platformOwner;
+  const canManage = Boolean(agent.managerPortal || agent.teamRole === "manager" || agent.platformOwner);
   const loaMode = canManage && prefs.portal === "loa";
   if (loaMode && location.pathname === "/") return <Navigate to="/loa" replace />;
   if (!canManage && location.pathname.startsWith("/loa")) return <Navigate to="/" replace />;
   const role = agent.platformOwner ? "Owner" : agent.teamRole === "manager" ? "Manager" : "Agent";
   const hidden = new Set<NavId>(prefs.nav.hidden);
-  const allowed = (id: NavId) => (id !== "team" && id !== "agency") || canManage;
+  const allowed = (id: NavId) => (id !== "team" && id !== "agency" && id !== "leaderboard") || canManage;
+  if (!canManage && ["/agency", "/team", "/leaderboard", "/hq", "/loa"].some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))) return <Navigate to="/" replace />;
+  if (!canManage && (location.pathname.startsWith("/production/") || location.pathname.startsWith("/progress/"))) return <Navigate to="/" replace />;
   const ordered = prefs.nav.order.filter((id) => allowed(id) && !hidden.has(id));
   const groups = NAV_GROUPS.map((group) => ({ label: group.label.replace(" and ", " & "), ids: ordered.filter((id) => group.ids.includes(id)) })).filter((group) => group.ids.length);
   const flat = ordered.filter((id) => id !== "more" && id !== "home");
@@ -100,7 +102,7 @@ export function Shell2() {
           {logoBox}
           <span className="min-w-0">
             <span className="block truncate text-[13px] font-semibold leading-tight tracking-[0.2px]">{brand.agencyLabel || brand.appName || "Palace Desk"}</span>
-            <span className="block truncate text-[10.5px] text-[#7C8499]">{brand.appName || "Palace Desk"} · Retain</span>
+            <span className="block truncate text-[10.5px] text-[#7C8499]">{canManage ? "Manager portal" : "Agent portal"}</span>
           </span>
         </Link>
         <nav className="mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3" aria-label="Main">

@@ -28,7 +28,7 @@ export function HomePage() {
   if (!data) return <HomeSkeleton />;
   const first = (agent?.name ?? "").split(" ")[0];
   const g = data.game;
-  const isManager = data.team?.role === "manager" || Boolean(agent?.platformOwner);
+  const isManager = Boolean(agent?.managerPortal || data.team?.role === "manager" || agent?.platformOwner);
   const hidden = new Set<string>(prefs.widgets.hidden);
   const widgets: Record<string, { span: string; node: ReactNode }> = {
     nudges: { span: "lg:col-span-3", node: <Nudges data={data} /> },

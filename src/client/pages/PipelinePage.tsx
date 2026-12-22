@@ -94,7 +94,7 @@ export function PipelinePage() {
 
 export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
   const { agent } = useAuth();
-  const showDownline = mode === "platform" || Boolean(agent?.platformOwner || agent?.teamRole === "manager");
+  const showDownline = mode === "platform" || Boolean(agent?.managerPortal || agent?.platformOwner || agent?.teamRole === "manager");
   const [view, setView] = useState<Section>("mine");
   const [frame, setFrame] = useState<Frame>(mode === "platform" ? "all" : "mtd");
   const [status, setStatus] = useState<Status | "">("");

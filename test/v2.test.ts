@@ -162,7 +162,9 @@ describe("v2 server", () => {
     expect(progress.agent.compLevel).toBe(70);
     expect(progress.goals[0].target).toBe(8000);
     const home = await homeData(sql, agent.id, today, now);
-    expect(home.team?.goals[0].target).toBe(50000);
+    expect(home.team).toBeNull();
+    const managerHome = await homeData(sql, manager.id, today, now);
+    expect(managerHome.team?.goals[0].target).toBe(50000);
     const roster = await teamProgress(sql, manager.id, today, now);
     expect(roster.rows.map((row) => row.name)).toEqual(expect.arrayContaining(["Avery Agent", "Morgan Manager"]));
   });

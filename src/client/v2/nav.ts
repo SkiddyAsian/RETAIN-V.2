@@ -30,9 +30,9 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
         { to: "/pipeline", label: "Pipeline", icon: GitBranch, hint: "Underwriting, approved, and issue paid" },
         { to: "/production", label: "Production", icon: TrendingUp, hint: "Total AP, average monthly premium, deals this month" },
         { to: "/book", label: "Book of business", icon: Library, hint: "Search, edit, and mark issue paid" },
-        { to: "/leaderboard", label: "Leaderboard", icon: Trophy, hint: "Rank, podium, individual or team" },
+        ...(canManage ? [{ to: "/leaderboard", label: "Leaderboard", icon: Trophy, hint: "Rank, podium, individual or team" }] : []),
         { to: "/tracker", label: "Tracker", icon: ClipboardList, hint: "Activity, expenses, and profit" },
-        { to: "/agency", label: "Agency HQ", icon: Crown, hint: "Your month and your team, in plain words" },
+        ...(canManage ? [{ to: "/agency", label: "Agency HQ", icon: Crown, hint: "Your month and your team, in plain words" }] : []),
       ],
     },
     {
@@ -70,7 +70,7 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
     {
       title: "Older views",
       items: [
-        { to: "/leaderboard/classic", label: "Classic leaderboard", icon: Trophy, hint: "The earlier leaderboard layout" },
+        ...(canManage ? [{ to: "/leaderboard/classic", label: "Classic leaderboard", icon: Trophy, hint: "The earlier leaderboard layout" }] : []),
         { to: "/retention/overview", label: "Classic retention overview", icon: Shield, hint: "The earlier retention summary" },
         ...(canManage ? [{ to: "/hq", label: "Classic agency details", icon: LayoutDashboard, hint: "End of day, recruiting, full tables" }] : []),
       ],
