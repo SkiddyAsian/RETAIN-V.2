@@ -57,6 +57,7 @@ type AgentRow = {
   approved: number;
   issuePaid: number;
   cancelled: number;
+  surrendered?: number;
   premium: number;
   role?: string;
   teamName?: string;
@@ -77,12 +78,13 @@ type CrmTask = { id: string; title: string; policy_id: string | null; done_at: s
 const frames = ["mtd", "ytd", "all"] as const;
 type Frame = (typeof frames)[number];
 const frameLabel: Record<Frame, string> = { mtd: "MTD", ytd: "YTD", all: "All time" };
-const statusOrder: Status[] = ["Underwriting", "Approved", "Issue Paid", "Cancelled"];
+const statusOrder: Status[] = ["Underwriting", "Approved", "Issue Paid", "Cancelled", "Surrendered"];
 const nextStatus: Record<Status, Status[]> = {
-  Underwriting: ["Approved", "Cancelled"],
-  Approved: ["Issue Paid", "Cancelled"],
-  "Issue Paid": ["Cancelled"],
-  Cancelled: [],
+  Underwriting: ["Approved", "Cancelled", "Surrendered"],
+  Approved: ["Issue Paid", "Cancelled", "Surrendered"],
+  "Issue Paid": ["Cancelled", "Surrendered"],
+  Cancelled: ["Underwriting", "Approved", "Issue Paid", "Surrendered"],
+  Surrendered: ["Underwriting", "Approved", "Issue Paid", "Cancelled"],
 };
 type Section = "mine" | "downline";
 
@@ -262,7 +264,7 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
               <span>Annual premium by stage, {frameLabel[frame]}</span>
             </div>
             <div className="pp-flow-row">
-              {cards.filter((card) => card.status !== "Cancelled").map((card) => (
+              {cards.filter((card) => card.status !== "Cancelled" && card.status !== "Surrendered").map((card) => (
                 <button
                   key={card.status}
                   type="button"
@@ -277,9 +279,9 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
                   <span className="sub"><span>{card.count} {card.count === 1 ? "deal" : "deals"}</span>{card.chip ? <span className="pp-chip">{card.chip}</span> : null}</span>
                 </button>
               ))}
-              {cards.filter((card) => card.status === "Cancelled").map((card) => (
-                <button key={card.status} type="button" className={cn("pp-lost", status === card.status && "on")} aria-pressed={status === card.status} title={card.hint ?? undefined} data-testid="stage-Cancelled" onClick={() => pickStatus(card.status)}>
-                  <span className="lab">Cancelled</span>
+              {cards.filter((card) => card.status === "Cancelled" || card.status === "Surrendered").map((card) => (
+                <button key={card.status} type="button" className={cn("pp-lost", status === card.status && "on")} aria-pressed={status === card.status} title={card.hint ?? undefined} data-testid={`stage-${card.status}`} onClick={() => pickStatus(card.status)}>
+                  <span className="lab">{card.status}</span>
                   <span className="amt">{formatBoardMoney(card.premium)} <small>AP</small></span>
                   <span className="sub">{card.count} {card.count === 1 ? "deal" : "deals"}{card.chip ? ` · ${card.chip.toLowerCase()}` : ""}</span>
                 </button>
@@ -291,7 +293,7 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
             <div className="pp-agents">
               <table>
                 <thead>
-                  <tr>{["Agent", "Submitted", "Underwriting", "Approved", "Issue paid", "Cancelled", "Premium"].map((label) => <th key={label}>{label}</th>)}</tr>
+                  <tr>{["Agent", "Submitted", "Underwriting", "Approved", "Issue paid", "Cancelled", "Surrendered", "Premium"].map((label) => <th key={label}>{label}</th>)}</tr>
                 </thead>
                 <tbody>
                   {desk.agents.map((person) => (
@@ -302,6 +304,7 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
                       <td>{person.approved}</td>
                       <td>{person.issuePaid}</td>
                       <td>{person.cancelled}</td>
+                      <td>{person.surrendered ?? 0}</td>
                       <td>{formatBoardMoney(person.premium)}</td>
                     </tr>
                   ))}
@@ -367,7 +370,7 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
                               display={stageLabel(row.pipeline)}
                               options={pipelineDispositionOptions(row.pipeline)}
                               label={`Disposition for ${row.clientName}`}
-                              disabled={row.viewOnly || row.pipeline === "Cancelled"}
+                              disabled={row.viewOnly}
                               onSave={(next) => move(row, next as Status)}
                             />
                             <span className={cn("pp-days", dealNeedsAttention(row) && "warn")}>{daysLabel(row.daysInStatus)}</span>
@@ -463,7 +466,7 @@ function Cashflow({ policy, compact = false }: { policy: Policy; compact?: boole
   const steps = cashflowSteps(policy);
   const current = steps.find((step) => step.state === "current" || step.state === "warn" || step.state === "fin");
   return (
-    <div className={cn("pp-flow", compact && "is-compact", policy.pipeline === "Cancelled" && "is-cancelled")} data-testid={compact ? undefined : "cashflow"} aria-label={`Cash flow progress${current?.note ? `, ${current.note}` : ""}`}>
+    <div className={cn("pp-flow", compact && "is-compact", (policy.pipeline === "Cancelled" || policy.pipeline === "Surrendered") && "is-cancelled")} data-testid={compact ? undefined : "cashflow"} aria-label={`Cash flow progress${current?.note ? `, ${current.note}` : ""}`}>
       {steps.map((step) => <FlowDot key={step.label} step={step} compact={compact} />)}
     </div>
   );
@@ -522,6 +525,7 @@ function DealInspector({ policy, tasks, showRep, onMove, onToggle }: {
           <button type="button" className="pp-act primary" disabled={!next.includes("Approved")} onClick={() => onMove(policy, "Approved")}><Check className="h-4 w-4" /> Mark approved</button>
           <button type="button" className="pp-act good" disabled={!next.includes("Issue Paid")} onClick={() => onMove(policy, "Issue Paid")}>Mark issue paid</button>
           <button type="button" className="pp-act bad" disabled={!next.includes("Cancelled")} onClick={() => onMove(policy, "Cancelled")}><X className="h-3.5 w-3.5" /> Cancel</button>
+          <button type="button" className="pp-act bad" disabled={!next.includes("Surrendered")} onClick={() => onMove(policy, "Surrendered")}>Surrender</button>
         </div>
       )}
     </div>

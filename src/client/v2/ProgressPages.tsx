@@ -19,7 +19,7 @@ type Progress = {
   weeks: Week[];
   lastActive: string | null;
   payouts: PayoutTotals;
-  pipeline: { underwriting: number; approved: number; issuePaid: number; cancelled: number };
+  pipeline: { underwriting: number; approved: number; issuePaid: number; cancelled: number; surrendered: number };
 };
 
 export function ProgressPage() {
@@ -60,8 +60,8 @@ export function ProgressPage() {
             <Stat label="Next 30 days pay" value={<span className="text-teal">{money(data.payouts.next30)}</span>} />
             <Stat label="Paid YTD" value={money(data.payouts.paidYtd)} />
           </div>
-          <div className="mt-3 grid grid-cols-4 gap-1 text-center text-[11px]">
-            {([["UW", data.pipeline.underwriting], ["Approved", data.pipeline.approved], ["Issue paid", data.pipeline.issuePaid], ["Cancelled", data.pipeline.cancelled]] as const).map(([label, value]) => (
+          <div className="mt-3 grid grid-cols-5 gap-1 text-center text-[11px]">
+            {([["UW", data.pipeline.underwriting], ["Approved", data.pipeline.approved], ["Issue paid", data.pipeline.issuePaid], ["Cancelled", data.pipeline.cancelled], ["Surrendered", data.pipeline.surrendered]] as const).map(([label, value]) => (
               <div key={label} className="rounded-xl border border-line p-2"><p className="text-lg font-semibold text-ink">{value}</p><p className="text-muted">{label}</p></div>
             ))}
           </div>

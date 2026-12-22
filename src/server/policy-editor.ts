@@ -83,7 +83,7 @@ export async function policyEditor(sql: Sql, agentId: string, policyId: string, 
     draftDate: (policy.effective_date || "").slice(0, 10),
     pipeline: policy.pipeline_status,
     issuePaidDate: (policy.issue_paid_at || "").slice(0, 10),
-    totalAp: round2(policies.filter((row) => row.pipeline_status !== "Cancelled").reduce((sum, row) => sum + premiumOf(row.annual_premium), 0)),
+    totalAp: round2(policies.filter((row) => row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered").reduce((sum, row) => sum + premiumOf(row.annual_premium), 0)),
     policies: policies.map((row) => ({
       id: row.id,
       carrier: row.carrier,

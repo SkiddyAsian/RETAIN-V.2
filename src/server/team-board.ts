@@ -337,7 +337,7 @@ async function ytdByAgent(sql: Sql, ids: string[], today: string) {
   );
   const year = today.slice(0, 4);
   for (const row of rows) {
-    if (row.pipeline_status === "Cancelled") continue;
+    if (row.pipeline_status === "Cancelled" || row.pipeline_status === "Surrendered") continue;
     const day = (row.sold_date || row.created_at || "").slice(0, 10);
     if (!day.startsWith(year) || day > today) continue;
     const current = map.get(row.agent_id) ?? { ap: 0, deals: 0 };

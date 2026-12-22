@@ -1,6 +1,6 @@
 import { addDays, todayIso } from "./values";
 
-export const PIPELINE_STATUSES = ["Underwriting", "Approved", "Issue Paid", "Cancelled"] as const;
+export const PIPELINE_STATUSES = ["Underwriting", "Approved", "Issue Paid", "Cancelled", "Surrendered"] as const;
 export type PipelineStatus = (typeof PIPELINE_STATUSES)[number];
 
 export const DEAL_TASKS = [
@@ -16,8 +16,13 @@ export function isPipelineStatus(value: string): value is PipelineStatus {
 
 export function inForceForPipeline(status: PipelineStatus): string {
   if (status === "Issue Paid") return "Active";
-  if (status === "Cancelled") return "Cancelled";
+  if (status === "Cancelled" || status === "Surrendered") return status;
   return "Pending issuance";
+}
+
+/** Cancelled and Surrendered leave production, commission, and payouts, and log a chargeback. */
+export function isLostPipeline(status: string): boolean {
+  return status === "Cancelled" || status === "Surrendered";
 }
 
 export function applyPipelineChange(
@@ -28,7 +33,7 @@ export function applyPipelineChange(
   const from = current.pipeline || "Underwriting";
   if (!isPipelineStatus(from) && from !== "") throw new Error("That status cannot be changed.");
   if (from === "Issue Paid" && (next === "Underwriting" || next === "Approved")) {
-    throw new Error("An issue paid policy cannot move back. Mark it cancelled instead.");
+    throw new Error("An issue paid policy cannot move back. Mark it cancelled or surrendered instead.");
   }
   const approvedAt =
     next === "Approved" || next === "Issue Paid" ? current.approvedAt || now : next === "Underwriting" ? null : current.approvedAt;

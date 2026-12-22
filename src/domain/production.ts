@@ -1,4 +1,5 @@
 import { withoutLeadSource } from "./disposition";
+import { isLostPipeline } from "./pipeline";
 import { hasPremium } from "./values";
 
 export const PRODUCTION_PERIODS = ["month", "ytd", "all"] as const;
@@ -59,7 +60,7 @@ export function inProductionRange(day: string, from: string | null, to: string):
 }
 
 export function isSubmittedDeal(pipeline: string): boolean {
-  return Boolean(pipeline) && pipeline !== "Cancelled";
+  return Boolean(pipeline) && !isLostPipeline(pipeline);
 }
 
 export function monthlyPremiumOf(annualPremium: number | null | undefined, monthlyPremium: number | null | undefined): number | null {
@@ -178,7 +179,7 @@ export function summarizeProduction(deals: ProductionDealInput[], today: string,
     carrierMap.set(name, item);
   }
 
-  const statusOrder = ["Underwriting", "Approved", "Issue Paid", "Cancelled"];
+  const statusOrder = ["Underwriting", "Approved", "Issue Paid", "Cancelled", "Surrendered"];
   const statusMap = new Map<string, { count: number; premium: number }>();
   for (const name of statusOrder) statusMap.set(name, { count: 0, premium: 0 });
   for (const deal of inPeriod) {

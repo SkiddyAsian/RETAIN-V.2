@@ -85,4 +85,21 @@ describe("pipeline cancel logs a chargeback", () => {
     const stored = await sql.all<{ id: string }>("SELECT id FROM chargebacks WHERE agent_id = ? AND policy_id = ?", [casey.id, deal!.id]);
     expect(stored).toHaveLength(1);
   });
+
+  it("treats Surrendered like Cancelled for the pipeline chargeback and keeps one row when switching between them", async () => {
+    const sql = createSql();
+    const casey = await agent(sql, "casey@example.com", "Casey Mora");
+    const deal = await submitDeal(sql, casey.id, { ...dealInput, policyNumber: "AE-CB-3" }, now);
+    await updateDeal(sql, casey.id, deal!.id, { pipeline: "Surrendered" }, now);
+    expect((await chargebackBoard(sql, casey.id, {}, today)).rows.filter((row) => row.source === PIPELINE_CHARGEBACK_SOURCE)).toHaveLength(1);
+
+    await updateDeal(sql, casey.id, deal!.id, { pipeline: "Cancelled" }, now);
+    expect((await chargebackBoard(sql, casey.id, {}, today)).rows.filter((row) => row.source === PIPELINE_CHARGEBACK_SOURCE)).toHaveLength(1);
+    const stored = await sql.all<{ id: string }>("SELECT id FROM chargebacks WHERE agent_id = ? AND policy_id = ?", [casey.id, deal!.id]);
+    expect(stored).toHaveLength(1);
+
+    const restored = await updateDeal(sql, casey.id, deal!.id, { pipeline: "Approved" }, now);
+    expect(restored?.pipeline_status).toBe("Approved");
+    expect((await chargebackBoard(sql, casey.id, {}, today)).rows.filter((row) => row.source === PIPELINE_CHARGEBACK_SOURCE)).toHaveLength(0);
+  });
 });

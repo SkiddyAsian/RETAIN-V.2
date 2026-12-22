@@ -83,7 +83,11 @@ describe("policy editor", () => {
     expect(removed.policies).toHaveLength(1);
     expect(removed.totalAp).toBe(1200);
 
-    await savePolicyEditor(sql, casey.id, deal!.id, { pipeline: "Cancelled" }, now);
+    await savePolicyEditor(sql, casey.id, deal!.id, { pipeline: "Surrendered", clientName: "Ada Still Editable", annualPremium: 1300 }, now);
+    const surrendered = await policyEditor(sql, casey.id, deal!.id, now);
+    expect(surrendered.pipeline).toBe("Surrendered");
+    expect(surrendered.clientName).toBe("Ada Still Editable");
+    expect(surrendered.annualPremium).toBe(1300);
     expect((await chargebackBoard(sql, casey.id, {}, today)).rows.some((row) => row.source === "pipeline")).toBe(true);
     await savePolicyEditor(sql, casey.id, deal!.id, { pipeline: "Approved" }, now);
     expect((await chargebackBoard(sql, casey.id, {}, today)).rows.some((row) => row.source === "pipeline")).toBe(false);

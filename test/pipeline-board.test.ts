@@ -70,6 +70,7 @@ describe("pipeline board", () => {
       ["Approved", 2, 5040],
       ["Issue Paid", 1, 3720],
       ["Cancelled", 1, 1500],
+      ["Surrendered", 0, 0],
     ]);
     expect(cards[1]?.chip).toBe("75% conv");
     expect(cards[2]?.chip).toBe("33% paid");
@@ -133,8 +134,8 @@ describe("pipeline board", () => {
     expect(dealCountLabel(1, 1)).toBe("1 deal");
     expect(dealCountLabel(2, 5)).toBe("Showing 2 of 5");
     expect(dealCountLabel(0, 0)).toBe("0 deals");
-    expect(STAGE_FILTERS.map((item) => item.label)).toEqual(["All", "Underwriting", "Approved", "Issue paid", "Cancelled"]);
-    expect(STAGE_FILTERS.map((item) => item.status)).toEqual(["", "Underwriting", "Approved", "Issue Paid", "Cancelled"]);
+    expect(STAGE_FILTERS.map((item) => item.label)).toEqual(["All", "Underwriting", "Approved", "Issue paid", "Cancelled", "Surrendered"]);
+    expect(STAGE_FILTERS.map((item) => item.status)).toEqual(["", "Underwriting", "Approved", "Issue Paid", "Cancelled", "Surrendered"]);
     const copy = `${dealCountLabel(2, 5)} ${STAGE_FILTERS.map((item) => item.label).join(" ")}`;
     expect(copy).not.toMatch(/[—–]|supplemental/i);
   });

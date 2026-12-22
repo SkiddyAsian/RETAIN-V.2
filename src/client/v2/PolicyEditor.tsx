@@ -141,7 +141,7 @@ export function PolicyEditor({ policyId, onClose }: { policyId: string | null; o
                 issuePaidDate: pipeline === "Issue Paid" ? issuePaidDate : undefined,
               }),
             }))}>Save policy</Button>
-            <p className="text-xs text-muted">Cancelled logs a chargeback. Moving the deal off Cancelled reverses that chargeback.</p>
+            <p className="text-xs text-muted">Cancelled or Surrendered logs a chargeback. Moving the deal off either status reverses that chargeback.</p>
 
             <div className="rounded-xl border border-line p-3">
               <p className="text-sm font-medium text-ink">Policies for this client</p>

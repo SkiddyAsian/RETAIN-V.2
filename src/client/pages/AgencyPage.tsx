@@ -161,7 +161,7 @@ export function AgencyPage() {
                       value={row.pipeline}
                       options={pipelineDispositionOptions(row.pipeline)}
                       label={`Disposition for ${row.clientName}`}
-                      disabled={row.viewOnly || !isPipelineStatus(row.pipeline) || row.pipeline === "Cancelled"}
+                      disabled={row.viewOnly || !isPipelineStatus(row.pipeline)}
                       onSave={async (next) => {
                         await api(`/api/deals/${row.id}`, { method: "PATCH", body: JSON.stringify({ pipeline: next }) });
                         const result = await api<{ policies: Policy[] }>(`/api/agency/policies?timeframe=${frame}`);

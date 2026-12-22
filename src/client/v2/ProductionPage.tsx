@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowDownRight, ArrowUpRight, Award, Crown, Download, Flame, Image as ImageIcon, RotateCcw, Share2, Sparkles, Star, TrendingUp, Zap } from "lucide-react";
 import { withoutLeadSource } from "../../domain/disposition";
+import { isLostPipeline } from "../../domain/pipeline";
 import { PolicyEditor } from "./PolicyEditor";
 import { productionCsv, type DailyPoint, type ProductionDealInput, type ProductionPeriod, type ProductionSummary } from "../../domain/production";
 import { THEME_ACCENTS, type CustomField } from "../../domain/prefs";
@@ -372,7 +373,7 @@ export function ProductionPage() {
       <Card delay={280}>
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-ink">Deals in this period</h2>
-          <p className="text-xs text-muted">{s.dealsInPeriod} submitted{s.statuses.find((row) => row.status === "Cancelled")?.count ? ` · ${s.statuses.find((row) => row.status === "Cancelled")?.count} cancelled` : ""}</p>
+          <p className="text-xs text-muted">{s.dealsInPeriod} submitted{s.statuses.find((row) => row.status === "Cancelled")?.count ? ` · ${s.statuses.find((row) => row.status === "Cancelled")?.count} cancelled` : ""}{s.statuses.find((row) => row.status === "Surrendered")?.count ? ` · ${s.statuses.find((row) => row.status === "Surrendered")?.count} surrendered` : ""}</p>
         </div>
         <p className="mt-1 text-xs text-muted">{data.you ? "Click a row to edit that policy. Details stays on its own link." : "Downline deals stay view only. Stage changes stay with the writing agent."}</p>
         <DealTable deals={data.deals} fields={custom} values={values} editable={data.you} onDetails={setDetail} onEdit={(deal) => setEditing(deal.id)} />
@@ -465,7 +466,7 @@ function DealBars({ months, current }: { months: ProductionSummary["months"]; cu
 
 function StatusChart({ statuses, period }: { statuses: ProductionSummary["statuses"]; period: string }) {
   const total = statuses.reduce((sum, row) => sum + row.count, 0);
-  const tones: Record<string, string> = { Underwriting: "bg-[#8ea4ae]", Approved: "bg-[var(--g3)]", "Issue Paid": "bg-teal", Cancelled: "bg-danger/70" };
+  const tones: Record<string, string> = { Underwriting: "bg-[#8ea4ae]", Approved: "bg-[var(--g3)]", "Issue Paid": "bg-teal", Cancelled: "bg-danger/70", Surrendered: "bg-danger/50" };
   return (
     <div className="mt-4 space-y-3">
       <div className="flex h-3 overflow-hidden rounded-full bg-line">
@@ -512,7 +513,7 @@ function DealTable({ deals, fields, values, editable, onDetails, onEdit }: { dea
             </span>
             <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
               <span>AP {deal.annualPremium ? money(deal.annualPremium, true) : "Not set"}</span>
-              {showComm ? <span>Commission {deal.pipeline === "Cancelled" ? "Not counted" : deal.snapshot?.commission != null ? money(deal.snapshot.commission, true) : "No rate"}</span> : null}
+              {showComm ? <span>Commission {isLostPipeline(deal.pipeline) ? "Not counted" : deal.snapshot?.commission != null ? money(deal.snapshot.commission, true) : "No rate"}</span> : null}
             </span>
           </button>
           {fields.length || showComm ? (
@@ -558,7 +559,7 @@ function DealTable({ deals, fields, values, editable, onDetails, onEdit }: { dea
               <td className="py-2">{deal.pipeline}</td>
               <td className="py-2 text-right font-medium text-ink">{deal.annualPremium ? money(deal.annualPremium, true) : "Not set"}</td>
               {showComm ? <td className="py-2 pl-3 text-muted" data-testid="deal-comp-level">{snapshotLabel(deal.snapshot)}{deal.snapshot?.rate != null ? <span className="text-[11px]"> · {deal.snapshot.rate}%</span> : null}</td> : null}
-              {showComm ? <td className="py-2 text-right font-medium text-teal" data-testid="deal-commission-cell" title={deal.snapshot?.commission != null ? `Advance ${money(deal.snapshot.advance ?? 0, true)} · Remaining ${money(deal.snapshot.backend ?? 0, true)}` : undefined}>{deal.pipeline === "Cancelled" ? "Not counted" : deal.snapshot?.commission != null ? money(deal.snapshot.commission, true) : "No rate"}</td> : null}
+              {showComm ? <td className="py-2 text-right font-medium text-teal" data-testid="deal-commission-cell" title={deal.snapshot?.commission != null ? `Advance ${money(deal.snapshot.advance ?? 0, true)} · Remaining ${money(deal.snapshot.backend ?? 0, true)}` : undefined}>{isLostPipeline(deal.pipeline) ? "Not counted" : deal.snapshot?.commission != null ? money(deal.snapshot.commission, true) : "No rate"}</td> : null}
               {fields.map((field) => <td key={field.id} className="py-2 pl-3 text-muted">{values[deal.id]?.[field.id] || "-"}</td>)}
               {fields.length || showComm ? <td className="py-2 pl-3 text-right"><button type="button" className="text-xs text-teal hover:underline" onClick={(event) => { event.stopPropagation(); onDetails(deal); }}>Details</button></td> : null}
             </tr>

@@ -327,7 +327,7 @@ export async function tracker(sql: Sql, agentId: string, input: { hero: "annual"
     [agentId],
   );
   const heroRange = timeframeRange(input.hero === "annual" ? "ytd" : "mtd", input.today);
-  const heroDeals = deals.filter((row) => shownPipeline(row) !== "Cancelled" && inRange((row.sold_date || row.created_at).slice(0, 10), heroRange));
+  const heroDeals = deals.filter((row) => shownPipeline(row) !== "Cancelled" && shownPipeline(row) !== "Surrendered" && inRange((row.sold_date || row.created_at).slice(0, 10), heroRange));
   const heroPremium = sum(heroDeals.map((row) => premiumOf(row.annual_premium)));
   const open = deals.filter((row) => {
     const pipeline = shownPipeline(row);
@@ -336,7 +336,7 @@ export async function tracker(sql: Sql, agentId: string, input: { hero: "annual"
   const openCommission = sum(open.map((row) => commissionOf(premiumOf(row.annual_premium), comp)));
   const split = pipelineSplit(openCommission, advancePercent);
   const cardRange = { from: input.cardFrom, to: input.cardTo };
-  const cardDeals = deals.filter((row) => shownPipeline(row) !== "Cancelled" && inRange((row.sold_date || row.created_at).slice(0, 10), cardRange));
+  const cardDeals = deals.filter((row) => shownPipeline(row) !== "Cancelled" && shownPipeline(row) !== "Surrendered" && inRange((row.sold_date || row.created_at).slice(0, 10), cardRange));
   const issued = cardDeals.filter((row) => shownPipeline(row) === "Issue Paid");
   const cardKpis = kpis.filter((row) => inRange(row.day, cardRange));
   const cardPremium = premiumTotals(cardDeals.map((row) => row.annual_premium));
@@ -482,7 +482,7 @@ function groupDays(
   deals: DealRow[],
 ) {
   return [...kpis].sort((a, b) => (a.day < b.day ? 1 : -1)).map((row) => {
-    const dayDeals = deals.filter((deal) => shownPipeline(deal) !== "Cancelled" && (deal.sold_date || "").slice(0, 10) === row.day);
+    const dayDeals = deals.filter((deal) => shownPipeline(deal) !== "Cancelled" && shownPipeline(deal) !== "Surrendered" && (deal.sold_date || "").slice(0, 10) === row.day);
     return {
       ...row,
       deals: dayDeals.length,
@@ -495,7 +495,7 @@ function carrierMix(deals: DealRow[]) {
   const map = new Map<string, { submitted: number; issued: number }>();
   for (const deal of deals) {
     const pipeline = shownPipeline(deal);
-    if (pipeline === "Cancelled" || !pipeline) continue;
+    if (pipeline === "Cancelled" || pipeline === "Surrendered" || !pipeline) continue;
     const current = map.get(deal.carrier) ?? { submitted: 0, issued: 0 };
     current.submitted += 1;
     if (pipeline === "Issue Paid") current.issued += 1;

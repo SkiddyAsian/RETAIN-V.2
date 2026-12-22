@@ -35,10 +35,11 @@ describe("disposition helpers", () => {
   });
 
   it("offers only the pipeline stages the current deal can move to", () => {
-    expect(pipelineDispositionOptions("Underwriting")).toEqual(["Underwriting", "Approved", "Cancelled"]);
-    expect(pipelineDispositionOptions("Approved")).toEqual(["Approved", "Issue Paid", "Cancelled"]);
-    expect(pipelineDispositionOptions("Issue Paid")).toEqual(["Issue Paid", "Cancelled"]);
-    expect(pipelineDispositionOptions("Cancelled")).toEqual(["Underwriting", "Approved", "Issue Paid", "Cancelled"]);
+    expect(pipelineDispositionOptions("Underwriting")).toEqual(["Underwriting", "Approved", "Cancelled", "Surrendered"]);
+    expect(pipelineDispositionOptions("Approved")).toEqual(["Approved", "Issue Paid", "Cancelled", "Surrendered"]);
+    expect(pipelineDispositionOptions("Issue Paid")).toEqual(["Issue Paid", "Cancelled", "Surrendered"]);
+    expect(pipelineDispositionOptions("Cancelled")).toEqual(["Underwriting", "Approved", "Issue Paid", "Cancelled", "Surrendered"]);
+    expect(pipelineDispositionOptions("Surrendered")).toEqual(["Underwriting", "Approved", "Issue Paid", "Cancelled", "Surrendered"]);
   });
 
   it("maps payout state to Expected or Received", () => {

@@ -279,7 +279,7 @@ export async function syncPayouts(sql: Sql, agentId: string, policyId: string, n
   const paidKeys = new Set(existing.filter((row) => row.status === "paid").map((row) => `${row.kind}:${row.installment}`));
   const prior = new Map(existing.map((row) => [`${row.kind}:${row.installment}`, row]));
   await sql.run("DELETE FROM payouts WHERE agent_id = ? AND policy_id = ? AND status != 'paid'", [agentId, policyId]);
-  if (deal.pipeline_status === "Cancelled") return null;
+  if (deal.pipeline_status === "Cancelled" || deal.pipeline_status === "Surrendered") return null;
   const rates = await sql.all<RateRow>("SELECT * FROM commission_rates WHERE agent_id = ?", [agentId]);
   let snapRow = await dealSnapshot(sql, agentId, policyId);
   if (!snapRow) snapRow = await snapshotNewDeal(sql, agentId, policyId, now);
@@ -425,7 +425,7 @@ function activityMap(agentId: string, deals: DealRow[], kpis: KpiRow[]): Map<str
   }
   for (const deal of deals) {
     if (deal.agent_id !== agentId || !deal.pipeline_status) continue;
-    if (deal.pipeline_status !== "Cancelled") {
+    if (deal.pipeline_status !== "Cancelled" && deal.pipeline_status !== "Surrendered") {
       const item = get(soldDay(deal));
       item.deals += 1;
       item.premium += premiumOf(deal.annual_premium);
@@ -506,7 +506,7 @@ async function chargebackRisk(sql: Sql, agentId: string, deals: DealRow[], today
       deal.agent_id === agentId &&
       deal.issue_paid_at &&
       deal.issue_paid_at.slice(0, 10) >= addDays(today, -Math.max(1, advanceMonths) * 30) &&
-      (isAtRisk(deal.status, Boolean(deal.potential_lapse)) || deal.status === "Lapse pending" || deal.pipeline_status === "Cancelled"),
+      (isAtRisk(deal.status, Boolean(deal.potential_lapse)) || deal.status === "Lapse pending" || deal.pipeline_status === "Cancelled" || deal.pipeline_status === "Surrendered"),
   );
   if (!risky.length) return { amount: 0, count: 0, level: "low" as const, policies: [] as { id: string; clientName: string; amount: number }[] };
   const rows = await sql.all<{ policy_id: string; expected_amount: number; paid_amount: number | null }>(
@@ -610,7 +610,7 @@ async function personSnapshot(sql: Sql, agentId: string, today: string, now: str
   const game = gameFrom(days, today, {
     goalHit,
     issuePaidTotal: dealRows.filter((deal) => deal.pipeline_status === "Issue Paid").length,
-    dealsTotal: dealRows.filter((deal) => deal.pipeline_status !== "Cancelled").length,
+    dealsTotal: dealRows.filter((deal) => deal.pipeline_status !== "Cancelled" && deal.pipeline_status !== "Surrendered").length,
   });
   await ensurePayouts(sql, agentId, now);
   const month = periodRange("month", today);
@@ -862,6 +862,7 @@ export async function progressFor(sql: Sql, actorId: string, targetId: string, t
       approved: snap.deals.filter((deal) => deal.pipeline_status === "Approved").length,
       issuePaid: snap.deals.filter((deal) => deal.pipeline_status === "Issue Paid").length,
       cancelled: snap.deals.filter((deal) => deal.pipeline_status === "Cancelled").length,
+      surrendered: snap.deals.filter((deal) => deal.pipeline_status === "Surrendered").length,
     },
   };
 }
@@ -1167,7 +1168,7 @@ export async function leaderboard(sql: Sql, agentId: string, period: string, sco
     const cur = totalsIn(days, ranges.cur.from, ranges.cur.to);
     const prev = totalsIn(days, ranges.prev.from, ranges.prev.to);
     const xp = days.reduce((total, day) => total + xpFor(day), 0);
-    const withPremium = deals.filter((deal) => deal.agent_id === person.id && deal.pipeline_status && deal.pipeline_status !== "Cancelled" && inside(soldDay(deal), ranges.cur.from, ranges.cur.to) && premiumOf(deal.annual_premium) > 0).length;
+    const withPremium = deals.filter((deal) => deal.agent_id === person.id && deal.pipeline_status && deal.pipeline_status !== "Cancelled" && deal.pipeline_status !== "Surrendered" && inside(soldDay(deal), ranges.cur.from, ranges.cur.to) && premiumOf(deal.annual_premium) > 0).length;
     return {
       id: person.id,
       name: person.name,
