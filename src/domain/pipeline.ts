@@ -27,7 +27,6 @@ export function applyPipelineChange(
 ): { pipeline: PipelineStatus; approvedAt: string | null; issuePaidAt: string | null; inForce: string } {
   const from = current.pipeline || "Underwriting";
   if (!isPipelineStatus(from) && from !== "") throw new Error("That status cannot be changed.");
-  if (from === "Cancelled" && next !== "Cancelled") throw new Error("A cancelled deal stays cancelled.");
   if (from === "Issue Paid" && (next === "Underwriting" || next === "Approved")) {
     throw new Error("An issue paid policy cannot move back. Mark it cancelled instead.");
   }

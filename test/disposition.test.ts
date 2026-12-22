@@ -6,8 +6,8 @@ import { insertAgent } from "../src/server/repo";
 import { agencyPolicies } from "../src/server/agency";
 import { createTeam } from "../src/server/teams";
 import { chargebackBoard, saveRetention } from "../src/server/v3";
-import { markPayout, payoutBoard } from "../src/server/v2";
-import { snapshotNewDeal } from "../src/server/comp";
+import { markPayout, payoutBoard, productionFor } from "../src/server/v2";
+import { commissionTotals, snapshotNewDeal } from "../src/server/comp";
 import { createSql } from "./helpers";
 
 const now = "2026-12-22T15:00:00.000Z";
@@ -38,7 +38,7 @@ describe("disposition helpers", () => {
     expect(pipelineDispositionOptions("Underwriting")).toEqual(["Underwriting", "Approved", "Cancelled"]);
     expect(pipelineDispositionOptions("Approved")).toEqual(["Approved", "Issue Paid", "Cancelled"]);
     expect(pipelineDispositionOptions("Issue Paid")).toEqual(["Issue Paid", "Cancelled"]);
-    expect(pipelineDispositionOptions("Cancelled")).toEqual(["Cancelled"]);
+    expect(pipelineDispositionOptions("Cancelled")).toEqual(["Underwriting", "Approved", "Issue Paid", "Cancelled"]);
   });
 
   it("maps payout state to Expected or Received", () => {
@@ -106,5 +106,49 @@ describe("inline disposition saves", () => {
     expect(rows.find((row) => row.clientName === "Downline Client")?.viewOnly).toBe(true);
     const downline = rows.find((row) => row.clientName === "Downline Client");
     await expect(updateDeal(sql, manager.id, downline!.id, { pipeline: "Cancelled" }, now)).rejects.toThrow(/not found/);
+  });
+
+  it("refreshes period production and commission after a disposition change, and keeps downline production view only", async () => {
+    const sql = createSql();
+    const manager = await insertAgent(sql, { email: "mgr2@example.com", passwordHash: "x", name: "Morgan Manager", phone: "", agencyName: "Premium Palace", subscriptionStatus: "active", trialEndsAt: null, now });
+    const agent = await insertAgent(sql, { email: "agent2@example.com", passwordHash: "x", name: "Avery Agent", phone: "", agencyName: "Premium Palace", subscriptionStatus: "active", trialEndsAt: null, now });
+    await createTeam(sql, manager.id, "Period Team", now);
+    const team = await sql.get<{ id: string }>("SELECT id FROM teams");
+    await sql.run("INSERT INTO team_members (team_id, agent_id, role, created_at) VALUES (?, ?, 'agent', ?)", [team?.id, agent.id, now]);
+    const deal = await submitDeal(sql, agent.id, {
+      clientName: "Period Client",
+      phone: "555-010-2004",
+      annualPremium: 1200,
+      policyNumber: "P-PERIOD",
+      carrier: "Aetna",
+      product: "ACC Final Expense Level Benefit",
+      soldDate: "2026-12-20",
+      effectiveDate: "2026-12-28",
+      needsCancel: false,
+      pipeline: "Approved",
+    }, now);
+    await snapshotNewDeal(sql, agent.id, deal!.id, now);
+
+    const before = await productionFor(sql, agent.id, agent.id, "month", today, now, false);
+    expect(before.you).toBe(true);
+    expect(before.summary.totalAp).toBe(1200);
+    expect(before.commission?.expectedTotal).toBeGreaterThan(0);
+
+    await updateDeal(sql, agent.id, deal!.id, { pipeline: "Cancelled" }, now);
+    const cancelled = await productionFor(sql, agent.id, agent.id, "month", today, now, false);
+    expect(cancelled.summary.totalAp).toBe(0);
+    expect(cancelled.summary.statuses.find((row) => row.status === "Cancelled")?.count).toBe(1);
+    expect((await commissionTotals(sql, agent.id)).expectedTotal).toBe(0);
+    expect((await chargebackBoard(sql, agent.id, {}, today)).rows.some((row) => row.source === "pipeline")).toBe(true);
+
+    await updateDeal(sql, agent.id, deal!.id, { pipeline: "Approved" }, now);
+    const restored = await productionFor(sql, agent.id, agent.id, "month", today, now, false);
+    expect(restored.summary.totalAp).toBe(1200);
+    expect((await commissionTotals(sql, agent.id)).expectedTotal).toBeGreaterThan(0);
+    expect((await chargebackBoard(sql, agent.id, {}, today)).rows.some((row) => row.source === "pipeline")).toBe(false);
+
+    const downlineView = await productionFor(sql, manager.id, agent.id, "month", today, now, false);
+    expect(downlineView.you).toBe(false);
+    await expect(updateDeal(sql, manager.id, deal!.id, { pipeline: "Cancelled" }, now)).rejects.toThrow(/not found/);
   });
 });

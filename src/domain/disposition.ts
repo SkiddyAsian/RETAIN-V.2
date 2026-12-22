@@ -15,7 +15,7 @@ export function withoutLeadSource<T extends { label: string }>(fields: T[]): T[]
 
 /** Pipeline stages the writing agent can pick from the current stage. */
 export function pipelineDispositionOptions(current: string): PipelineStatus[] {
-  if (current === "Cancelled") return ["Cancelled"];
+  if (current === "Cancelled") return ["Underwriting", "Approved", "Issue Paid", "Cancelled"];
   if (current === "Issue Paid") return ["Issue Paid", "Cancelled"];
   if (current === "Approved") return ["Approved", "Issue Paid", "Cancelled"];
   if (current === "Underwriting" || current === "") return ["Underwriting", "Approved", "Cancelled"];
