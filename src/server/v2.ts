@@ -64,6 +64,7 @@ type PayoutRow = {
   status: string;
   paid_at: string | null;
   paid_amount: number | null;
+  charged_back?: number;
 };
 type AgentComp = { id: string; name: string; email: string; comp_level: number; advance_percent: number; advance_months: number; monthly_goal: number };
 
@@ -276,6 +277,7 @@ export async function syncPayouts(sql: Sql, agentId: string, policyId: string, n
   if (!deal) return null;
   const existing = await sql.all<PayoutRow>("SELECT * FROM payouts WHERE agent_id = ? AND policy_id = ?", [agentId, policyId]);
   const paidKeys = new Set(existing.filter((row) => row.status === "paid").map((row) => `${row.kind}:${row.installment}`));
+  const prior = new Map(existing.map((row) => [`${row.kind}:${row.installment}`, row]));
   await sql.run("DELETE FROM payouts WHERE agent_id = ? AND policy_id = ? AND status != 'paid'", [agentId, policyId]);
   if (deal.pipeline_status === "Cancelled") return null;
   const rates = await sql.all<RateRow>("SELECT * FROM commission_rates WHERE agent_id = ?", [agentId]);
@@ -291,10 +293,11 @@ export async function syncPayouts(sql: Sql, agentId: string, policyId: string, n
   if (!projection.ready) return projection;
   for (const line of projection.lines) {
     if (paidKeys.has(`${line.kind}:${line.installment}`)) continue;
+    const previous = prior.get(`${line.kind}:${line.installment}`);
     await sql.run(
-      `INSERT INTO payouts (id, agent_id, policy_id, kind, installment, expected_date, expected_amount, status, paid_at, paid_amount, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'expected', NULL, NULL, ?, ?)`,
-      [crypto.randomUUID(), agentId, policyId, line.kind, line.installment, line.expectedDate, line.amount, now, now],
+      `INSERT INTO payouts (id, agent_id, policy_id, kind, installment, expected_date, expected_amount, status, paid_at, paid_amount, created_at, updated_at, charged_back)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'expected', NULL, NULL, ?, ?, ?)`,
+      [previous?.id ?? crypto.randomUUID(), agentId, policyId, line.kind, line.installment, line.expectedDate, line.amount, now, now, previous?.charged_back ? 1 : 0],
     );
   }
   return projection;
@@ -311,7 +314,7 @@ export async function ensurePayouts(sql: Sql, agentId: string, now: string) {
 
 export async function payoutBoard(sql: Sql, agentId: string, month: string, today: string, now: string) {
   await ensurePayouts(sql, agentId, now);
-  const rows = await sql.all<PayoutRow & { client_name: string; carrier: string; product: string; pipeline_status: string }>(
+  const rows = await sql.all<PayoutRow & { client_name: string; carrier: string; product: string; pipeline_status: string; charged_back: number }>(
     `SELECT x.*, p.client_name, p.carrier, p.product, p.pipeline_status FROM payouts x JOIN policies p ON p.id = x.policy_id
      WHERE x.agent_id = ? ORDER BY x.expected_date ASC`,
     [agentId],
@@ -329,6 +332,7 @@ export async function payoutBoard(sql: Sql, agentId: string, month: string, toda
     expectedAmount: row.expected_amount,
     paidAt: row.paid_at,
     paidAmount: row.paid_amount,
+    chargedBack: Boolean(row.charged_back),
     state: payoutState({ expectedDate: row.expected_date, paidAt: row.paid_at, status: row.status }, today),
   }));
   const monthKey = /^\d{4}-\d{2}$/.test(month) ? month : today.slice(0, 7);

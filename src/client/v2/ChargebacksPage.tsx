@@ -154,7 +154,7 @@ export function ChargebacksPage() {
                 {board.rows.map((row) => (
                   <tr key={row.id} className="border-t border-line/70" data-testid="chargeback-row">
                     <td className="py-2 text-muted">{day(row.chargedOn, true)}</td>
-                    <td className="py-2 text-ink">{row.clientName}{row.source === "pipeline" ? <span className="ml-2 rounded-full border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">From pipeline</span> : null}{row.notes ? <span className="block text-[11px] text-muted">{row.notes}</span> : null}</td>
+                    <td className="py-2 text-ink">{row.clientName}{row.source === "pipeline" ? <span className="ml-2 rounded-full border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">From pipeline</span> : null}{row.source === "payout" ? <span className="ml-2 rounded-full border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">From payouts</span> : null}{row.notes ? <span className="block text-[11px] text-muted">{row.notes}</span> : null}</td>
                     <td className="py-2 text-muted">{row.policyNumber || "-"}{row.product ? <span className="block text-[11px]">{row.product}</span> : null}</td>
                     <td className="py-2 text-muted">{row.carrier || "-"}</td>
                     <td className="py-2 text-muted">{row.reason || "-"}</td>

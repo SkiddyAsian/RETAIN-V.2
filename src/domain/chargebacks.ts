@@ -12,6 +12,8 @@ export const CHARGEBACK_REASONS = [
 
 export const PIPELINE_CHARGEBACK_SOURCE = "pipeline";
 export const PIPELINE_CHARGEBACK_NOTE = "Auto-logged from the pipeline when this deal was cancelled.";
+export const PAYOUT_CHARGEBACK_SOURCE = "payout";
+export const PAYOUT_CHARGEBACK_NOTE = "Auto-logged from payouts when this client was marked charged back.";
 
 export type ChargebackRow = {
   id: string;
