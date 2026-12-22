@@ -2,6 +2,7 @@
 @import "@fontsource/inter/latin-400.css";
 @import "@fontsource/inter/latin-500.css";
 @import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-700.css";
 @import "@fontsource/space-grotesk/latin-500.css";
 @import "@fontsource/space-grotesk/latin-700.css";
 @import "@fontsource/oswald/latin-500.css";
@@ -48,7 +49,7 @@ html[data-anim="off"] *, html[data-anim="off"] *::before, html[data-anim="off"] 
 html[data-v2="6"] {
   --t-paper: #0f1117; --t-card: #161922; --t-line: #1e2230; --t-side: #0b0d12; --t-ink: #e8ecf4; --t-muted: #a5adc0;
   --t-accent: #d4af37; --t-on: #14110a;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif; --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --card-radius: 0.85rem;
   --radius-xl: 0.7rem; --radius-2xl: 0.9rem; --radius-3xl: 1.1rem;
 }
@@ -68,7 +69,7 @@ html[data-v2="6"] .v2-badge { background: #262b3b; color: #c9cfdd; }
 html[data-v2="1"] {
   --t-paper: #0a0a0a; --t-card: #111111; --t-line: #2a2a2a; --t-side: #070707; --t-ink: #f5f5f5; --t-muted: #b5b5b5;
   --t-accent: #d4af37; --t-on: #0a0a0a;
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif; --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --card-bg: linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.01)), var(--color-card);
 }
 html[data-v2="1"] body { background-image: none; }
@@ -77,7 +78,7 @@ html[data-v2="1"] body { background-image: none; }
 html[data-v2="2"] {
   --t-paper: #05060d; --t-card: #0a0d19; --t-line: #1b2440; --t-side: #04050a; --t-ink: #f2f6ff; --t-muted: #8c97b8;
   --t-accent: #ffcc33; --t-on: #0a0a0a;
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif; --font-display: "Space Grotesk", ui-sans-serif, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --card-radius: 0.8rem;
   --card-border: 1px solid color-mix(in srgb, var(--g2) 38%, var(--color-line));
   --card-shadow: 0 0 0 1px color-mix(in srgb, var(--g2) 10%, transparent), 0 0 28px -8px color-mix(in srgb, var(--g2) 38%, transparent);
@@ -91,7 +92,7 @@ html[data-v2="2"] h1, html[data-v2="2"] .font-display { font-weight: 700; text-t
 html[data-v2="3"] {
   --t-paper: #0d0a05; --t-card: #18120a; --t-line: #4b3b16; --t-side: #0a0703; --t-ink: #fff7e0; --t-muted: #c2b48a;
   --t-accent: #e6b422; --t-on: #0a0a0a;
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif; --font-display: "Oswald", Impact, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --card-radius: 0.55rem;
   --card-border: 2px solid color-mix(in srgb, var(--g2) 55%, #2a1f08);
   --card-bg: linear-gradient(135deg, color-mix(in srgb, var(--g2) 13%, transparent) 0%, transparent 38%, color-mix(in srgb, var(--g2) 7%, transparent) 100%), var(--color-card);
@@ -106,7 +107,7 @@ html[data-v2="3"] h1, html[data-v2="3"] .font-display { font-weight: 700; text-t
 html[data-v2="4"] {
   --t-paper: #070707; --t-card: #0e0e0e; --t-line: #3b3b3b; --t-side: #050505; --t-ink: #fafafa; --t-muted: #a8a8a8;
   --t-accent: #d4af37; --t-on: #0a0a0a;
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif; --font-display: "Anton", Impact, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --card-radius: 0.1rem;
   --card-border: 1px solid var(--color-line);
   --card-shadow: inset 0 3px 0 var(--g2);
@@ -120,7 +121,7 @@ html[data-v2="4"] h1, html[data-v2="4"] .font-display { font-weight: 400; text-t
 html[data-v2="5"] {
   --t-paper: #0c0b0a; --t-card: #15130f; --t-line: #3d3324; --t-side: #090807; --t-ink: #f6f0e4; --t-muted: #b9ad96;
   --t-accent: #c9a24b; --t-on: #0a0a0a;
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif; --font-display: "Cinzel", Georgia, serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --card-radius: 0.4rem;
   --card-border: 1px solid color-mix(in srgb, var(--g2) 45%, var(--color-line));
   --card-bg: radial-gradient(120% 90% at 10% 0%, rgba(255,255,255,0.06), transparent 55%), radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--g2) 9%, transparent), transparent 60%), var(--color-card);
@@ -591,4 +592,55 @@ html[data-v2] .pp-deck h1 { font-size: 20px; font-weight: 650; letter-spacing: -
   .tm-list-row { grid-template-columns: 34px minmax(0, 1fr); }
   .tm-list-row .tm-metric, .tm-list-row .tm-badge { display: none; }
   .tm-detail { flex-wrap: wrap; }
+}
+
+/* End of Day report typography. Colors stay on the theme tokens. */
+html, body, button, input, select, textarea {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html[data-v2] h1,
+html[data-v2] h2,
+html[data-v2] .font-display,
+h1, h2, .font-display {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  text-shadow: none;
+}
+html[data-v2] .v2-eyebrow,
+html[data-v2] .v2-stat-label,
+.v2-eyebrow,
+.v2-stat-label,
+.v2-group-label,
+.v2-th {
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+.v2-card h2,
+.v2-card h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.v2-bignum,
+.v2-bignum .dim,
+table,
+.tabular-nums,
+.pp-kpi b,
+.pp-stage .amt,
+.pp-lost .amt {
+  font-variant-numeric: tabular-nums;
+}
+.v2-bignum {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+html[data-v2="4"] .v2-bignum,
+html[data-v2="3"] .v2-bignum,
+html[data-v2="5"] .v2-bignum {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 700;
 }
