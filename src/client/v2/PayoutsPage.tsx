@@ -5,7 +5,9 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { ApiError, api } from "../lib/api";
 import { cn } from "../lib/cn";
+import { PAYOUT_DISPOSITIONS, payoutDisposition, payoutPaidFromDisposition } from "../../domain/disposition";
 import type { PayoutItem, PayoutTotals } from "./types";
+import { InlineDisposition } from "./InlineDisposition";
 import { Card, Empty, PageHead, Pill, Segmented, Stat, day, money, refreshAll, useApi } from "./ui";
 
 type Board = { month: string; days: Record<string, { expected: number; paid: number; late: number; count: number }>; items: PayoutItem[]; late: PayoutItem[]; next: PayoutItem[]; totals: PayoutTotals };
@@ -127,7 +129,7 @@ function PayoutList({ items }: { items: PayoutItem[] }) {
   return (
     <ul className="mt-2 divide-y divide-line/70">
       {items.map((item) => (
-        <li key={item.id} className="flex items-center justify-between gap-2 py-2.5">
+        <li key={item.id} className="group flex items-center justify-between gap-2 py-2.5" data-testid="payout-row">
           <div className="min-w-0">
             <p className="truncate text-sm text-ink">{item.clientName}</p>
             <p className="text-[11px] text-muted">{item.carrier} · {item.kind === "advance" ? "Advance" : `Backend ${item.installment}/3`} · {day(item.expectedDate)}</p>
@@ -135,7 +137,16 @@ function PayoutList({ items }: { items: PayoutItem[] }) {
           <div className="flex items-center gap-2">
             <div className="text-right">
               <p className="text-sm font-semibold text-ink">{money(item.paidAmount ?? item.expectedAmount, true)}</p>
-              <Pill tone={item.state === "paid" ? "green" : item.state === "late" ? "red" : "gold"}>{item.state === "paid" ? "Received" : item.state === "late" ? "Late" : "Expected"}</Pill>
+              <InlineDisposition
+                value={payoutDisposition(item.state)}
+                display={item.state === "late" ? "Late" : payoutDisposition(item.state)}
+                options={[...PAYOUT_DISPOSITIONS]}
+                label={`Disposition for ${item.clientName}`}
+                onSave={async (next) => {
+                  await api(`/api/v2/payouts/${item.id}`, { method: "POST", body: JSON.stringify({ paid: payoutPaidFromDisposition(next) }) });
+                  refreshAll();
+                }}
+              />
             </div>
             {item.state === "paid" ? (
               <button type="button" className="text-[11px] text-muted underline" disabled={busy === item.id} onClick={() => void mark(item, false)}>Undo</button>

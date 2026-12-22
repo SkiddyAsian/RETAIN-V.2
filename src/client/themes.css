@@ -439,6 +439,7 @@ html[data-v2] .pp-deck h1 { font-size: 20px; font-weight: 650; letter-spacing: -
 .pp-checks { min-width: 0; }
 .pp-check { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px; background: #0f1117; border: 1px solid var(--pp-line); border-radius: 10px; color: inherit; }
 .pp-check:disabled { cursor: default; opacity: 1; }
+.pp-row-sum { cursor: pointer; }
 .pp-row-sum:focus-visible, .pp-stage:focus-visible, .pp-lost:focus-visible, .pp-act:focus-visible, .pp-pill:focus-visible, .pp-check:focus-visible { outline: 2px solid var(--pp-gold); outline-offset: 2px; }
 .pp-box { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid #3a4157; display: grid; place-items: center; flex: none; margin-top: 1px; }
 .pp-check.done .pp-box { background: var(--pp-gold); border-color: var(--pp-gold); color: var(--pp-on); }

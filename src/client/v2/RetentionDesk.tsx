@@ -7,6 +7,7 @@ import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog";
 import { ApiError, api } from "../lib/api";
 import { cn } from "../lib/cn";
+import { InlineDisposition } from "./InlineDisposition";
 import { Card, Empty, PageHead, day, money, refreshAll } from "./ui";
 
 type Draft = {
@@ -14,14 +15,6 @@ type Draft = {
   reason: string; notes: string; generalNotes: string; status: RetentionStatus; followUpOn: string;
 };
 const blank = (): Draft => ({ clientName: "", phone: "", carrier: "", monthlyPremium: "", totalCoverage: "", heldYears: "", heldMonths: "", reason: "", notes: "", generalNotes: "", status: "New", followUpOn: "" });
-
-const STATUS_TONE: Record<RetentionStatus, string> = {
-  New: "border-line text-muted",
-  Working: "border-[var(--g2)]/50 bg-[var(--g2)]/10 text-teal",
-  "Follow-up due": "border-[#f5a524]/50 bg-[#f5a524]/10 text-[#f5a524]",
-  Saved: "border-[#3ddc97]/50 bg-[#3ddc97]/10 text-[#3ddc97]",
-  Lost: "border-danger/50 bg-danger/10 text-danger",
-};
 
 function toDraft(row: RetentionRow): Draft {
   const years = row.heldMonths == null ? "" : String(Math.floor(row.heldMonths / 12));
@@ -88,7 +81,7 @@ export function RetentionDesk() {
   }
 
   async function quickStatus(row: RetentionRow, next: RetentionStatus) {
-    await api(`/api/v2/retention-desk/${row.id}`, { method: "PUT", body: JSON.stringify(body({ ...toDraft(row), status: next })) }).catch(() => undefined);
+    await api(`/api/v2/retention-desk/${row.id}`, { method: "PUT", body: JSON.stringify(body({ ...toDraft(row), status: next })) });
     await load();
     refreshAll();
   }
@@ -150,7 +143,7 @@ export function RetentionDesk() {
         {shown.map((row, index) => {
           const due = isFollowUpDue(row, today);
           return (
-            <li key={row.id} className="v2-card v2-rise p-4" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }} data-testid="retention-row">
+            <li key={row.id} className="v2-card v2-rise group p-4" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }} data-testid="retention-row">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-base font-semibold text-ink">{row.clientName}</p>
@@ -159,9 +152,13 @@ export function RetentionDesk() {
                     <span>{row.carrier || "No carrier"}</span>
                   </p>
                 </div>
-                <select aria-label={`Status for ${row.clientName}`} value={row.status} onChange={(event) => void quickStatus(row, event.target.value as RetentionStatus)} className={cn("v2-select !py-1 font-semibold", STATUS_TONE[due && row.status !== "Saved" && row.status !== "Lost" ? "Follow-up due" : row.status])}>
-                  {RETENTION_STATUSES.map((item) => <option key={item}>{item}</option>)}
-                </select>
+                <InlineDisposition
+                  value={row.status}
+                  display={due && row.status !== "Saved" && row.status !== "Lost" ? "Follow-up due" : row.status}
+                  options={[...RETENTION_STATUSES]}
+                  label={`Disposition for ${row.clientName}`}
+                  onSave={async (next) => { await quickStatus(row, next as RetentionStatus); }}
+                />
               </div>
               <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
                 <div><dt className="text-muted">Monthly</dt><dd className="mt-0.5 font-semibold text-ink">{row.monthlyPremium == null ? "Not set" : money(row.monthlyPremium, true)}</dd></div>

@@ -4,8 +4,10 @@ import { useAuth } from "../auth";
 import { Notice } from "../components/Shell";
 import { ApiError, api } from "../lib/api";
 import { cn } from "../lib/cn";
+import { InlineDisposition } from "../v2/InlineDisposition";
 import { refreshAll } from "../v2/ui";
 import { formatDate } from "../../domain/values";
+import { pipelineDispositionOptions } from "../../domain/disposition";
 import type { PipelineStatus } from "../../domain/pipeline";
 import {
   STAGE_FILTERS,
@@ -160,7 +162,9 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
       setRevision((value) => value + 1);
       refreshAll();
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Could not update that policy.");
+      const message = caught instanceof ApiError ? caught.message : "Could not update that policy.";
+      setError(message);
+      throw new Error(message);
     }
   }
 
@@ -337,13 +341,20 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
                   {group.rows.map((row) => {
                     const open = openId === row.id;
                     return (
-                      <article key={row.id} className={cn("pp-row", open && "on")} data-testid="deal-row">
-                        <button
-                          type="button"
+                      <article key={row.id} className={cn("pp-row group", open && "on")} data-testid="deal-row">
+                        <div
                           className="pp-row-sum"
+                          role="button"
+                          tabIndex={0}
                           aria-expanded={open}
                           aria-controls={`deal-panel-${row.id}`}
                           onClick={() => setChoice({ key: visibleKey, id: toggleDeal(openId, row.id) })}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setChoice({ key: visibleKey, id: toggleDeal(openId, row.id) });
+                            }
+                          }}
                         >
                           <span className="pp-av">{initials(row.clientName)}</span>
                           <span className="pp-who">
@@ -351,13 +362,20 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
                             <span>{[row.carrier || "Carrier not set", coverageLabel(row.product)].join(" · ")}{showRep ? ` · ${row.agentName}` : ""}</span>
                           </span>
                           <span className="pp-row-stage">
-                            <span className={cn("pp-tag", stageTone(row.pipeline))}>{stageLabel(row.pipeline)}</span>
+                            <InlineDisposition
+                              value={row.pipeline}
+                              display={stageLabel(row.pipeline)}
+                              options={pipelineDispositionOptions(row.pipeline)}
+                              label={`Disposition for ${row.clientName}`}
+                              disabled={row.viewOnly || row.pipeline === "Cancelled"}
+                              onSave={(next) => move(row, next as Status)}
+                            />
                             <span className={cn("pp-days", dealNeedsAttention(row) && "warn")}>{daysLabel(row.daysInStatus)}</span>
                           </span>
                           <PremiumBits annual={row.annualPremium} />
                           <Cashflow policy={row} compact />
                           <ChevronDown className="pp-chev" aria-hidden="true" />
-                        </button>
+                        </div>
                         {open ? (
                           <DealInspector
                             policy={row}
@@ -391,13 +409,6 @@ function annualLabel(annual: number | null) {
 
 function daysLabel(days: number) {
   return `${days} ${days === 1 ? "day" : "days"}`;
-}
-
-function stageTone(status: Status) {
-  if (status === "Issue Paid") return "paid";
-  if (status === "Cancelled") return "dead";
-  if (status === "Approved") return "warn";
-  return "";
 }
 
 function PremiumBits({ annual }: { annual: number | null }) {
