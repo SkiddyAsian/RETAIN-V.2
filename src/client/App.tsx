@@ -13,6 +13,7 @@ import { CustomizePage } from "./v2/CustomizePage";
 import { RetentionDesk } from "./v2/RetentionDesk";
 import { ChargebacksPage } from "./v2/ChargebacksPage";
 import { LoaPortalPage } from "./v2/LoaPortalPage";
+import { CommissionSchedulePage } from "./v2/CommissionSchedulePage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AdminInvitesPage } from "./pages/admin/InvitesPage";
 import { AdminConfigPage } from "./pages/admin/ConfigPage";
@@ -59,6 +60,7 @@ export function App() {
         <Route path="/arena" element={<ArenaPage />} />
         <Route path="/coach" element={<CoachPage />} />
         <Route path="/production" element={<ProductionPage />} />
+        <Route path="/commission-schedule" element={<CommissionSchedulePage />} />
         <Route path="/production/:id" element={<ProductionPage />} />
         <Route path="/progress" element={<ProgressPage />} />
         <Route path="/progress/:id" element={<ProgressPage />} />
