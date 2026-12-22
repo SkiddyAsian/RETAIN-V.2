@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_CONTROL_SQL, AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, CHARGEBACK_LINK_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, QUERY_INDEX_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import { ACCOUNT_CONTROL_SQL, AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, CHARGEBACK_LINK_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PAYOUT_DESK_SQL, PIPELINE_SQL, QUERY_INDEX_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
 
 describe("schema", () => {
   it("keeps the Wrangler migration file identical to the runtime schema", () => {
@@ -93,5 +93,12 @@ describe("schema", () => {
     expect(file).toContain("ALTER TABLE chargebacks ADD COLUMN reversed_at TEXT");
     expect(file).toContain(CHARGEBACK_LINK_SQL);
     expect(file).toContain("idx_chargebacks_pipeline_policy");
+  });
+
+  it("adds payout notes and a charged-back flag without rewriting existing rows", () => {
+    const file = readFileSync(new URL("../migrations/0023_payout_desk.sql", import.meta.url), "utf8").trim();
+    expect(file).toContain("ALTER TABLE payouts ADD COLUMN charged_back INTEGER NOT NULL DEFAULT 0");
+    expect(file).toContain(PAYOUT_DESK_SQL);
+    expect(file).toContain("CREATE TABLE IF NOT EXISTS payout_notes");
   });
 });

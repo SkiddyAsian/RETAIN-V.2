@@ -1,7 +1,7 @@
 import { ADVANCE_MONTH_OPTIONS, advanceTerm, carrierDefaultMonths, isAdvanceMonths, monthsFromPercent, STANDARD_ADVANCE_MONTHS } from "../domain/advance";
 import { CARRIER_DIRECTORY, STARTER_CARRIERS, portalForCarrier } from "../domain/carriers";
 import { PRODUCT_CATALOG } from "../domain/catalog";
-import { PIPELINE_CHARGEBACK_NOTE, PIPELINE_CHARGEBACK_SOURCE, chargebackTotals, filterChargebacks, type ChargebackFilters, type ChargebackRow } from "../domain/chargebacks";
+import { PAYOUT_CHARGEBACK_NOTE, PAYOUT_CHARGEBACK_SOURCE, PIPELINE_CHARGEBACK_NOTE, PIPELINE_CHARGEBACK_SOURCE, chargebackTotals, filterChargebacks, type ChargebackFilters, type ChargebackRow } from "../domain/chargebacks";
 import { CUSTOM_ENTITIES, CUSTOM_TYPES, MAX_CUSTOM_FIELDS, checkCustomValue, cleanOptions, defaultPrefs, sanitizePrefs, type CustomEntity, type CustomField, type CustomType, type Prefs } from "../domain/prefs";
 import { RETENTION_STATUSES, type RetentionRow, type RetentionStatus } from "../domain/retention";
 import { round2 } from "../domain/production";
@@ -410,8 +410,8 @@ export async function ensurePipelineChargeback(sql: Sql, agentId: string, policy
   );
   if (!deal) return null;
   const existing = await sql.get<ChargebackDb>(
-    "SELECT * FROM chargebacks WHERE agent_id = ? AND policy_id = ? AND source = ?",
-    [agentId, policyId, PIPELINE_CHARGEBACK_SOURCE],
+    "SELECT * FROM chargebacks WHERE agent_id = ? AND policy_id = ? AND policy_id != ''",
+    [agentId, policyId],
   );
   const chargedOn = now.slice(0, 10);
   if (existing) {
@@ -466,6 +466,43 @@ export async function reversePipelineChargeback(sql: Sql, agentId: string, polic
 export async function syncPipelineChargeback(sql: Sql, agentId: string, policyId: string, pipeline: string, now: string): Promise<void> {
   if (pipeline === "Cancelled") await ensurePipelineChargeback(sql, agentId, policyId, now);
   else await reversePipelineChargeback(sql, agentId, policyId, now);
+}
+
+/** Create or restore the one auto-logged chargeback for a payout marked charged back. */
+export async function ensurePayoutChargeback(sql: Sql, agentId: string, policyId: string, now: string): Promise<ChargebackRow | null> {
+  const existing = await sql.get<ChargebackDb>(
+    "SELECT * FROM chargebacks WHERE agent_id = ? AND policy_id = ? AND policy_id != ''",
+    [agentId, policyId],
+  );
+  if (existing) {
+    if (existing.reversed_at) {
+      await sql.run(
+        "UPDATE chargebacks SET reversed_at = NULL, charged_on = ?, updated_at = ? WHERE id = ? AND agent_id = ?",
+        [now.slice(0, 10), now, existing.id, agentId],
+      );
+    }
+    return chargebackOf((await sql.get<ChargebackDb>("SELECT * FROM chargebacks WHERE id = ?", [existing.id]))!);
+  }
+  const created = await ensurePipelineChargeback(sql, agentId, policyId, now);
+  if (!created) return null;
+  const agent = await sql.get<{ name: string }>("SELECT name FROM agents WHERE id = ?", [agentId]);
+  const notes = agent?.name ? `${PAYOUT_CHARGEBACK_NOTE} Writing agent: ${agent.name}.` : PAYOUT_CHARGEBACK_NOTE;
+  await sql.run(
+    "UPDATE chargebacks SET source = ?, notes = ?, reason = ?, updated_at = ? WHERE id = ? AND agent_id = ?",
+    [PAYOUT_CHARGEBACK_SOURCE, notes, "Other", now, created.id, agentId],
+  );
+  return chargebackOf((await sql.get<ChargebackDb>("SELECT * FROM chargebacks WHERE id = ?", [created.id]))!);
+}
+
+/** Reverse a payout chargeback unless the deal is still cancelled on the pipeline. */
+export async function reversePayoutChargeback(sql: Sql, agentId: string, policyId: string, now: string): Promise<void> {
+  const deal = await sql.get<{ pipeline_status: string }>("SELECT pipeline_status FROM policies WHERE id = ? AND agent_id = ?", [policyId, agentId]);
+  if (deal?.pipeline_status === "Cancelled") return;
+  await sql.run(
+    `UPDATE chargebacks SET reversed_at = ?, updated_at = ?
+     WHERE agent_id = ? AND policy_id = ? AND source IN (?, ?) AND (reversed_at IS NULL OR reversed_at = '')`,
+    [now, now, agentId, policyId, PAYOUT_CHARGEBACK_SOURCE, PIPELINE_CHARGEBACK_SOURCE],
+  );
 }
 
 export async function chargebackBoard(sql: Sql, agentId: string, filters: ChargebackFilters, today: string) {

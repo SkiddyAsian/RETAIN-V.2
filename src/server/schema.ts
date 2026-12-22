@@ -765,3 +765,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_chargebacks_pipeline_policy
   ON chargebacks(agent_id, policy_id)
   WHERE policy_id IS NOT NULL AND policy_id != '';
 `.trim();
+
+/** Payout client notes. The charged_back column is added only when missing. */
+export const PAYOUT_DESK_SQL = `
+CREATE TABLE IF NOT EXISTS payout_notes (
+  id TEXT PRIMARY KEY,
+  agent_id TEXT NOT NULL,
+  policy_id TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_payout_notes_policy ON payout_notes(agent_id, policy_id, created_at);
+`.trim();

@@ -43,6 +43,7 @@ export type PayoutItem = {
   expectedAmount: number;
   paidAt: string | null;
   paidAmount: number | null;
+  chargedBack?: boolean;
   state: "paid" | "late" | "upcoming" | "void";
 };
 export type PayoutTotals = { monthExpected: number; monthPaid: number; lateAmount: number; lateCount: number; next30: number; pipeline: number; paidYtd: number; expectedYtd: number; chargebackMonth: number; chargebackYtd: number; netPaidYtd: number };

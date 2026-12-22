@@ -73,7 +73,7 @@ import { readSettings, saveSettings } from "../src/server/settings";
 import { changeOwnPassword, updateOwnProfile } from "../src/server/self-account";
 import { addCatalogProduct, addExpense, attention, listCatalog, listDeals, markIssuePaid, setGoal, submitDeal, tracker, updateDeal, upsertKpi, ensureCatalog } from "../src/server/desk";
 import { addContact, addTask, crmBoard, leaderboard, licenseTable, listDirectory as listCarrierDirectory, listWorksheets, saveWorksheet, toggleTask, updateDirectory, updateLicenseRow } from "../src/server/workspace";
-import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, CHARGEBACK_LINK_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PIPELINE_SQL, PLATFORM_SQL, QUERY_INDEX_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
+import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, CHARGEBACK_LINK_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PAYOUT_DESK_SQL, PIPELINE_SQL, PLATFORM_SQL, QUERY_INDEX_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, VA_SQL, WORKSPACE_SQL } from "../src/server/schema";
 import {
   consumeEmailVerification,
   emailVerificationActive,
@@ -171,6 +171,7 @@ import { leaderboard as leaderboardV2,
   updateOwnAdvance,
 } from "../src/server/v2";
 import { carrierLevels, chargebackBoard, chargebackImpact, createCustomField, customValuesFor, deleteChargeback, deleteCustomField, deleteRetention, getPrefs, listCustomFields, listRetention, saveChargeback, savePrefs, saveRetention, setCarrierLevel, setCarrierPortal, setCustomValues, updateCustomField } from "../src/server/v3";
+import { addPayoutNote, addPayoutPolicy, payoutDesk, savePayoutCarrier, savePayoutDisposition } from "../src/server/payout-desk";
 import { retentionSummary } from "../src/domain/retention";
 import { chargebacksCsv } from "../src/domain/chargebacks";
 import { coachReply, COACH_PROMPTS } from "../src/server/coach";
@@ -768,6 +769,37 @@ authed.post("/v2/payouts/:id", async (c) => {
     amount: body.amount == null || body.amount === "" ? null : Number(body.amount),
     paidOn: body.paidOn ? String(body.paidOn) : null,
   }, new Date().toISOString()));
+});
+
+authed.get("/v2/payouts/:id/desk", async (c) => {
+  return c.json(await payoutDesk(c.get("sql"), c.get("agent").id, c.req.param("id"), localToday(), new Date().toISOString()));
+});
+
+authed.post("/v2/payouts/:id/notes", async (c) => {
+  const body = await readJson(c);
+  return c.json({ note: await addPayoutNote(c.get("sql"), c.get("agent").id, c.req.param("id"), String(body.body ?? ""), new Date().toISOString()) }, 201);
+});
+
+authed.patch("/v2/payouts/:id/desk", async (c) => {
+  const body = await readJson(c);
+  const agentId = c.get("agent").id;
+  const payoutId = c.req.param("id");
+  const now = new Date().toISOString();
+  if (body.carrier != null) await savePayoutCarrier(c.get("sql"), agentId, payoutId, String(body.carrier), body.product == null ? undefined : String(body.product), now);
+  if (body.disposition != null) return c.json(await savePayoutDisposition(c.get("sql"), agentId, payoutId, String(body.disposition), localToday(), now));
+  return c.json(await payoutDesk(c.get("sql"), agentId, payoutId, localToday(), now));
+});
+
+authed.post("/v2/payouts/:id/policies", async (c) => {
+  const body = await readJson(c);
+  const now = new Date().toISOString();
+  await addPayoutPolicy(c.get("sql"), c.get("agent").id, c.req.param("id"), {
+    carrier: body.carrier == null ? undefined : String(body.carrier),
+    product: body.product == null ? undefined : String(body.product),
+    annualPremium: body.annualPremium == null ? undefined : Number(body.annualPremium),
+    policyNumber: body.policyNumber == null ? undefined : String(body.policyNumber),
+  }, now);
+  return c.json(await payoutDesk(c.get("sql"), c.get("agent").id, c.req.param("id"), localToday(), now), 201);
 });
 
 authed.post("/v2/goals", async (c) => {
@@ -2323,6 +2355,10 @@ async function ensureSchema(env: Env) {
     if (!chargebackNames.has("reversed_at")) await env.DB.prepare("ALTER TABLE chargebacks ADD COLUMN reversed_at TEXT").run();
     await runSql(env, CHARGEBACK_LINK_SQL);
   }
+  const payoutCols = await env.DB.prepare("PRAGMA table_info(payouts)").all<{ name: string }>();
+  const payoutNames = new Set((payoutCols.results ?? []).map((column) => column.name));
+  if (payoutNames.size && !payoutNames.has("charged_back")) await env.DB.prepare("ALTER TABLE payouts ADD COLUMN charged_back INTEGER NOT NULL DEFAULT 0").run();
+  await runSql(env, PAYOUT_DESK_SQL);
   const controls = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_sessions'").first();
   if (!controls) {
     const columns = await env.DB.prepare("PRAGMA table_info(agents)").all<{ name: string }>();

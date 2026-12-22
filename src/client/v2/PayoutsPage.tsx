@@ -8,6 +8,7 @@ import { cn } from "../lib/cn";
 import { PAYOUT_DISPOSITIONS, payoutDisposition, payoutPaidFromDisposition } from "../../domain/disposition";
 import type { PayoutItem, PayoutTotals } from "./types";
 import { InlineDisposition } from "./InlineDisposition";
+import { PayoutDesk } from "./PayoutDesk";
 import { Card, Empty, PageHead, Pill, Segmented, Stat, day, money, refreshAll, useApi } from "./ui";
 
 type Board = { month: string; days: Record<string, { expected: number; paid: number; late: number; count: number }>; items: PayoutItem[]; late: PayoutItem[]; next: PayoutItem[]; totals: PayoutTotals };
@@ -24,6 +25,7 @@ export function PayoutsPage() {
   const [tab, setTab] = useState<"calendar" | "rates">("calendar");
   const { data, error } = useApi<Board>(`/api/v2/payouts${month ? `?month=${month}` : ""}`);
   const [selected, setSelected] = useState<string | null>(null);
+  const [deskId, setDeskId] = useState<string | null>(null);
   useEffect(() => setSelected(null), [month]);
   const current = data?.month ?? month;
   return (
@@ -58,18 +60,19 @@ export function PayoutsPage() {
             </Card>
             <Card delay={60}>
               <h2 className="font-semibold text-ink">{selected ? day(selected, true) : "This month"}</h2>
-              <PayoutList items={data.items.filter((item) => !selected || item.expectedDate === selected)} />
+              <PayoutList items={data.items.filter((item) => !selected || item.expectedDate === selected)} onOpen={setDeskId} />
             </Card>
           </div>
           {data.late.length ? (
             <Card delay={100} className="border-danger/40">
               <h2 className="font-semibold text-danger">Late payments</h2>
               <p className="text-xs text-muted">Expected date passed and not marked received. Call carrier commissions, then mark it received.</p>
-              <PayoutList items={data.late} />
+              <PayoutList items={data.late} onOpen={setDeskId} />
             </Card>
           ) : null}
         </div>
       ) : <div className="h-64 animate-pulse rounded-3xl border border-line bg-card" />}
+      <PayoutDesk payoutId={deskId} onClose={() => setDeskId(null)} />
     </div>
   );
 }
@@ -114,7 +117,7 @@ function Calendar({ month, days, selected, onSelect }: { month: string; days: Bo
   );
 }
 
-function PayoutList({ items }: { items: PayoutItem[] }) {
+function PayoutList({ items, onOpen }: { items: PayoutItem[]; onOpen: (id: string) => void }) {
   const [busy, setBusy] = useState("");
   async function mark(item: PayoutItem, paid: boolean) {
     setBusy(item.id);
@@ -130,16 +133,16 @@ function PayoutList({ items }: { items: PayoutItem[] }) {
     <ul className="mt-2 divide-y divide-line/70">
       {items.map((item) => (
         <li key={item.id} className="group flex items-center justify-between gap-2 py-2.5" data-testid="payout-row">
-          <div className="min-w-0">
+          <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(item.id)}>
             <p className="truncate text-sm text-ink">{item.clientName}</p>
             <p className="text-[11px] text-muted">{item.carrier} · {item.kind === "advance" ? "Advance" : `Backend ${item.installment}/3`} · {day(item.expectedDate)}</p>
-          </div>
-          <div className="flex items-center gap-2">
+          </button>
+          <div className="flex shrink-0 items-center gap-2" onClick={(event) => event.stopPropagation()}>
             <div className="text-right">
               <p className="text-sm font-semibold text-ink">{money(item.paidAmount ?? item.expectedAmount, true)}</p>
               <InlineDisposition
                 value={payoutDisposition(item.state)}
-                display={item.state === "late" ? "Late" : payoutDisposition(item.state)}
+                display={item.chargedBack ? "Charged back" : item.state === "late" ? "Late" : payoutDisposition(item.state)}
                 options={[...PAYOUT_DISPOSITIONS]}
                 label={`Disposition for ${item.clientName}`}
                 onSave={async (next) => {
