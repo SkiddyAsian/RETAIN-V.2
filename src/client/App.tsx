@@ -12,6 +12,7 @@ import { LeaderboardPage as LeaderboardV2 } from "./v2/LeaderboardPage";
 import { CustomizePage } from "./v2/CustomizePage";
 import { RetentionDesk } from "./v2/RetentionDesk";
 import { ChargebacksPage } from "./v2/ChargebacksPage";
+import { LoaPortalPage } from "./v2/LoaPortalPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { AdminInvitesPage } from "./pages/admin/InvitesPage";
 import { AdminConfigPage } from "./pages/admin/ConfigPage";
@@ -50,6 +51,11 @@ export function App() {
       <Route element={<Shell2 />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/payouts" element={<PayoutsPage />} />
+        <Route path="/loa" element={<LoaPortalPage view="home" />} />
+        <Route path="/loa/agents" element={<LoaPortalPage view="agents" />} />
+        <Route path="/loa/pipeline" element={<LoaPortalPage view="pipeline" />} />
+        <Route path="/loa/commissions" element={<LoaPortalPage view="commissions" />} />
+        <Route path="/loa/rates" element={<LoaPortalPage view="rates" />} />
         <Route path="/arena" element={<ArenaPage />} />
         <Route path="/coach" element={<CoachPage />} />
         <Route path="/production" element={<ProductionPage />} />

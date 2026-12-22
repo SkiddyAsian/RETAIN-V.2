@@ -86,6 +86,7 @@ export type Prefs = {
   nav: { order: NavId[]; hidden: NavId[] };
   productionPeriod: ProductionPeriod;
   animations: boolean;
+  portal: "hub" | "loa";
 };
 
 export function defaultPrefs(): Prefs {
@@ -98,6 +99,7 @@ export function defaultPrefs(): Prefs {
     nav: { order: NAV_TABS.map((item) => item.id), hidden: [...DEFAULT_HIDDEN_NAV] },
     productionPeriod: "month",
     animations: true,
+    portal: "hub",
   };
 }
 
@@ -239,6 +241,7 @@ export function sanitizePrefs(input: unknown): Prefs {
     })(),
     productionPeriod: (PRODUCTION_PERIODS as readonly unknown[]).includes(raw.productionPeriod) ? (raw.productionPeriod as ProductionPeriod) : base.productionPeriod,
     animations: typeof raw.animations === "boolean" ? raw.animations : base.animations,
+    portal: raw.portal === "loa" ? "loa" : "hub",
   };
 }
 

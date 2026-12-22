@@ -23,7 +23,7 @@ export function Shell2() {
   const navigate = useNavigate();
   const brand = agent?.brand ?? defaultBrand();
   const onAdmin = location.pathname.startsWith("/admin");
-  const { prefs } = usePrefs();
+  const { prefs, update } = usePrefs();
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [dealOpen, setDealOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
@@ -64,6 +64,9 @@ export function Shell2() {
   if (onAdmin && !agent.platformOwner) return <Navigate to="/" replace />;
 
   const canManage = agent.teamRole === "manager" || agent.platformOwner;
+  const loaMode = canManage && prefs.portal === "loa";
+  if (loaMode && location.pathname === "/") return <Navigate to="/loa" replace />;
+  if (!canManage && location.pathname.startsWith("/loa")) return <Navigate to="/" replace />;
   const role = agent.platformOwner ? "Owner" : agent.teamRole === "manager" ? "Manager" : "Agent";
   const hidden = new Set<NavId>(prefs.nav.hidden);
   const allowed = (id: NavId) => (id !== "team" && id !== "agency") || canManage;
@@ -101,7 +104,18 @@ export function Shell2() {
           </span>
         </Link>
         <nav className="mt-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-3" aria-label="Main">
-          {groups.map((group) => (
+          {canManage ? (
+            <button type="button" className="mb-2 w-full rounded-lg border border-[#D4AF37]/60 px-2 py-1.5 text-left text-xs font-semibold text-[#D4AF37]" data-testid="loa-switch" onClick={() => { const next = loaMode ? "hub" : "loa"; update({ portal: next }); navigate(next === "loa" ? "/loa" : "/"); }}>
+              {loaMode ? "Back to agent hub" : "Switch to LOA portal"}
+            </button>
+          ) : null}
+          {loaMode ? (
+            <div className="flex flex-col gap-0.5">
+              {([["/loa", "LOA home"], ["/loa/agents", "LOA agents"], ["/loa/pipeline", "LOA pipeline"], ["/loa/commissions", "LOA commissions"], ["/loa/rates", "LOA rates"]] as const).map(([to, label]) => (
+                <NavLink key={to} to={to} end={to === "/loa"} className="v2-navlink v2-tap"><span className="truncate">{label}</span></NavLink>
+              ))}
+            </div>
+          ) : groups.map((group) => (
             <div key={group.label}>
               <p className="v2-group-label">{group.label}</p>
               <div className="flex flex-col gap-0.5">
@@ -149,6 +163,11 @@ export function Shell2() {
             <span className="font-display text-lg text-ink">{brand.appName || "Palace Desk"}</span>
           </Link>
           <div className="flex items-center gap-1.5">
+            {canManage ? (
+              <button type="button" className="v2-tap rounded-full border border-[#D4AF37]/60 px-2 py-1 text-[10px] font-semibold text-[#D4AF37]" data-testid="loa-switch-mobile" onClick={() => { const next = loaMode ? "hub" : "loa"; update({ portal: next }); navigate(next === "loa" ? "/loa" : "/"); }}>
+                {loaMode ? "Hub" : "LOA"}
+              </button>
+            ) : null}
             <button type="button" aria-label="Palace Coach" data-testid="coach-header" onClick={() => setCoachOpen(true)} className="v2-tap grid h-9 w-9 place-items-center rounded-full border border-line text-teal">
               <Bot className="h-4 w-4" />
             </button>
