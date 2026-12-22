@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowDownRight, ArrowUpRight, Award, Crown, Download, Flame, Image as ImageIcon, RotateCcw, Share2, Sparkles, Star, TrendingUp, Zap } from "lucide-react";
-import { pipelineDispositionOptions, withoutLeadSource } from "../../domain/disposition";
-import { isPipelineStatus } from "../../domain/pipeline";
-import { ApiError, api } from "../lib/api";
-import { InlineDisposition } from "./InlineDisposition";
+import { withoutLeadSource } from "../../domain/disposition";
+import { PolicyEditor } from "./PolicyEditor";
 import { productionCsv, type DailyPoint, type ProductionDealInput, type ProductionPeriod, type ProductionSummary } from "../../domain/production";
 import { THEME_ACCENTS, type CustomField } from "../../domain/prefs";
 import { DEFAULT_ACCENT } from "../../domain/brand";
@@ -19,7 +17,7 @@ import { TotalApChart } from "./TotalApChart";
 import { CommissionTotalsCard, snapshotLabel, type CommissionTotals, type DealSnapshot } from "./comp";
 import { CountUp, Odometer, Particles, Tilt, firstTimeThisSession, stagger, useMotion } from "./motion";
 import { usePrefs } from "./prefs";
-import { Bar, Card, Confetti, Empty, Ring, Segmented, money, refreshAll, useApi } from "./ui";
+import { Bar, Card, Confetti, Empty, Ring, Segmented, money, useApi } from "./ui";
 
 type Lite = { label: string; totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null };
 type Payload = {
@@ -85,7 +83,7 @@ export function ProductionPage() {
   const [picked, setPicked] = useState<CardDesign | null>(null);
   const [format, setFormat] = useState<CardFormat>("post");
   const [detail, setDetail] = useState<(ProductionDealInput & { snapshot?: DealSnapshot | null }) | null>(null);
-  const [editing, setEditing] = useState<(ProductionDealInput & { snapshot?: DealSnapshot | null }) | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [localValues, setLocalValues] = useState<Record<string, Record<string, string>>>({});
   const [party, setParty] = useState<string | null>(null);
   const design: CardDesign = picked ?? (prefs.theme as CardDesign);
@@ -376,8 +374,8 @@ export function ProductionPage() {
           <h2 className="font-semibold text-ink">Deals in this period</h2>
           <p className="text-xs text-muted">{s.dealsInPeriod} submitted{s.statuses.find((row) => row.status === "Cancelled")?.count ? ` · ${s.statuses.find((row) => row.status === "Cancelled")?.count} cancelled` : ""}</p>
         </div>
-        <p className="mt-1 text-xs text-muted">{data.you ? "Click a row to edit that policy disposition. Details stays on its own link." : "Downline deals stay view only. Stage changes stay with the writing agent."}</p>
-        <DealTable deals={data.deals} fields={custom} values={values} editable={data.you} onDetails={setDetail} onEdit={setEditing} />
+        <p className="mt-1 text-xs text-muted">{data.you ? "Click a row to edit that policy. Details stays on its own link." : "Downline deals stay view only. Stage changes stay with the writing agent."}</p>
+        <DealTable deals={data.deals} fields={custom} values={values} editable={data.you} onDetails={setDetail} onEdit={(deal) => setEditing(deal.id)} />
       </Card>
 
       {!data.you ? (
@@ -386,35 +384,7 @@ export function ProductionPage() {
         </p>
       ) : null}
 
-      <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-        <DialogContent className="w-[min(440px,calc(100%-1rem))]" data-testid="period-disposition-editor">
-          <DialogTitle>{editing?.clientName ?? "Policy disposition"}</DialogTitle>
-          <DialogDescription>{editing ? `${editing.carrier || "Carrier not set"} · sold ${editing.soldDate}` : "Change this policy disposition."}</DialogDescription>
-          {editing ? (
-            <div className="mt-4 space-y-3">
-              <p className="text-sm text-ink">Disposition</p>
-              <InlineDisposition
-                key={editing.id}
-                value={editing.pipeline}
-                options={pipelineDispositionOptions(editing.pipeline)}
-                label={`Disposition for ${editing.clientName}`}
-                disabled={!data.you || !isPipelineStatus(editing.pipeline)}
-                onSave={async (next) => {
-                  try {
-                    await api(`/api/deals/${editing.id}`, { method: "PATCH", body: JSON.stringify({ pipeline: next }) });
-                    setEditing(null);
-                    refreshAll();
-                  } catch (caught) {
-                    throw new Error(caught instanceof ApiError ? caught.message : "Could not update that deal.");
-                  }
-                }}
-              />
-              <p className="text-xs text-muted">Cancelled logs a chargeback. Moving the deal off Cancelled reverses that chargeback.</p>
-              {!data.you ? <p className="text-xs text-muted">This downline deal is view only.</p> : null}
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <PolicyEditor policyId={data.you ? editing : null} onClose={() => setEditing(null)} />
 
       <DealDetailsDialog
         deal={detail}
