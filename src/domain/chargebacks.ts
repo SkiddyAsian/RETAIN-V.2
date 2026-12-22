@@ -10,6 +10,9 @@ export const CHARGEBACK_REASONS = [
   "Other",
 ] as const;
 
+export const PIPELINE_CHARGEBACK_SOURCE = "pipeline";
+export const PIPELINE_CHARGEBACK_NOTE = "Auto-logged from the pipeline when this deal was cancelled.";
+
 export type ChargebackRow = {
   id: string;
   clientName: string;
@@ -20,6 +23,8 @@ export type ChargebackRow = {
   reason: string;
   chargedOn: string;
   notes: string;
+  source?: string;
+  policyId?: string;
 };
 
 export type ChargebackFilters = { from?: string; to?: string; carrier?: string; reason?: string; q?: string };

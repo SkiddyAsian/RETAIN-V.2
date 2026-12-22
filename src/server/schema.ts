@@ -758,3 +758,10 @@ CREATE INDEX IF NOT EXISTS idx_policies_agent_lapse ON policies(agent_id, status
 CREATE INDEX IF NOT EXISTS idx_retention_follow_up ON retention_clients(agent_id, follow_up_on);
 CREATE INDEX IF NOT EXISTS idx_payouts_agent_status ON payouts(agent_id, status, expected_date);
 `.trim();
+
+/** Pipeline cancellation link on chargebacks. Index is idempotent; columns are added only when missing. */
+export const CHARGEBACK_LINK_SQL = `
+CREATE UNIQUE INDEX IF NOT EXISTS idx_chargebacks_pipeline_policy
+  ON chargebacks(agent_id, policy_id)
+  WHERE policy_id IS NOT NULL AND policy_id != '';
+`.trim();

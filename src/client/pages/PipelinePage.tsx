@@ -4,6 +4,7 @@ import { useAuth } from "../auth";
 import { Notice } from "../components/Shell";
 import { ApiError, api } from "../lib/api";
 import { cn } from "../lib/cn";
+import { refreshAll } from "../v2/ui";
 import { formatDate } from "../../domain/values";
 import type { PipelineStatus } from "../../domain/pipeline";
 import {
@@ -157,6 +158,7 @@ export function PipelineDesk({ mode }: { mode: "personal" | "platform" }) {
     try {
       await api(`/api/deals/${row.id}`, { method: "PATCH", body: JSON.stringify({ pipeline }) });
       setRevision((value) => value + 1);
+      refreshAll();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not update that policy.");
     }

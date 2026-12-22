@@ -17,6 +17,7 @@ import { HttpError, getAgent } from "./repo";
 import { approvedUnpaidDays } from "./settings";
 import { getMembership } from "./teams";
 import type { Sql } from "./sql";
+import { syncPipelineChargeback } from "./v3";
 
 const EXPENSE_CATEGORIES = ["Licensing", "E&O Insurance", "Software", "Continuing Ed", "Travel", "Marketing", "Equipment", "Other"];
 
@@ -218,6 +219,7 @@ export async function updateDeal(
   );
   if (change.pipeline === "Issue Paid") await completeTask(sql, agentId, id, "Mark the policy issue paid", now);
   if (change.pipeline === "Approved" || change.pipeline === "Issue Paid") await completeTask(sql, agentId, id, "Mark approved", now);
+  await syncPipelineChargeback(sql, agentId, id, change.pipeline, now);
   return getDeal(sql, agentId, id);
 }
 

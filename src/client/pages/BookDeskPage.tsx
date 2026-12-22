@@ -6,6 +6,7 @@ import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { ApiError, api } from "../lib/api";
+import { refreshAll } from "../v2/ui";
 import { formatPremium, hasPremium, missingPremiumLabel } from "../../domain/values";
 
 type Deal = {
@@ -85,6 +86,7 @@ export function BookDeskPage() {
   async function issuePaid(id: string) {
     await api(`/api/deals/${id}/issue-paid`, { method: "POST" });
     await load();
+    refreshAll();
   }
 
   return (
@@ -170,7 +172,7 @@ export function BookDeskPage() {
         <Button type="button" variant="outline" size="sm" onClick={() => setPage((value) => Math.min(pages, value + 1))}>Next</Button>
         <Button type="button" variant="outline" size="sm" onClick={() => setPage(pages)}>Last</Button>
       </div>
-      <EditDeal deal={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
+      <EditDeal deal={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); refreshAll(); }} />
     </div>
   );
 }
