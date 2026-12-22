@@ -172,6 +172,7 @@ import { leaderboard as leaderboardV2,
 } from "../src/server/v2";
 import { carrierLevels, chargebackBoard, chargebackImpact, createCustomField, customValuesFor, deleteChargeback, deleteCustomField, deleteRetention, getPrefs, listCustomFields, listRetention, saveChargeback, savePrefs, saveRetention, setCarrierLevel, setCarrierPortal, setCustomValues, updateCustomField } from "../src/server/v3";
 import { addPayoutNote, addPayoutPolicy, payoutDesk, savePayoutCarrier, savePayoutDisposition } from "../src/server/payout-desk";
+import { loaPortal, loaPortalAccess, setLoaAgentComp } from "../src/server/loa";
 import { retentionSummary } from "../src/domain/retention";
 import { chargebacksCsv } from "../src/domain/chargebacks";
 import { coachReply, COACH_PROMPTS } from "../src/server/coach";
@@ -947,6 +948,22 @@ authed.put("/v2/chargebacks/:id", async (c) => {
 authed.delete("/v2/chargebacks/:id", async (c) => {
   await deleteChargeback(c.get("sql"), c.get("agent").id, c.req.param("id"));
   return c.json({ ok: true });
+});
+
+authed.get("/v2/loa/access", async (c) => {
+  const config = readConfig(c.env, c.req.url);
+  return c.json(await loaPortalAccess(c.get("sql"), c.get("agent").id, isPlatformOwner(c.get("agent").email, config)));
+});
+
+authed.get("/v2/loa", async (c) => {
+  const config = readConfig(c.env, c.req.url);
+  return c.json(await loaPortal(c.get("sql"), c.get("agent").id, isPlatformOwner(c.get("agent").email, config), localToday()));
+});
+
+authed.put("/v2/loa/agents/:id/comp", async (c) => {
+  const body = await readJson(c);
+  const config = readConfig(c.env, c.req.url);
+  return c.json(await setLoaAgentComp(c.get("sql"), c.get("agent").id, c.req.param("id"), body.division, body.level, new Date().toISOString(), isPlatformOwner(c.get("agent").email, config)));
 });
 
 authed.get("/v2/agency-hq", async (c) => c.json(await agencyHq(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString())));

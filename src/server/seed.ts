@@ -372,6 +372,7 @@ export async function seedDemo(sql: Sql, now = new Date()): Promise<{ created: b
   await seedHierarchy(sql, now);
   await seedV2(sql, now);
   await seedV3(sql, now);
+  await seedLoaDemo(sql, now);
   if (!existing) await sql.run("INSERT INTO app_flags (key, value) VALUES ('seed_v1', ?)", [stamp]);
   await verifyKnownDemoAccounts(sql, stamp);
   return { created: !existing };
@@ -738,4 +739,16 @@ export async function seedV3(sql: Sql, now = new Date()): Promise<void> {
     if (index < 2) await sql.run("INSERT INTO custom_values (field_id, entity_id, agent_id, value, updated_at) VALUES (?, ?, ?, ?, ?)", [annivId, deal.id, casey.id, addDays(today, 200 + index * 11), stamp]);
   }
   await sql.run("INSERT INTO app_flags (key, value) VALUES ('v3_seed', ?)", [stamp]);
+}
+
+/** Demo LOA contracts so a team leader can open the LOA portal. Does not change agents already set to LOA. */
+export async function seedLoaDemo(sql: Sql, now = new Date()): Promise<void> {
+  const flag = await sql.get("SELECT key FROM app_flags WHERE key = 'loa_demo_v1'");
+  if (flag) return;
+  const stamp = now.toISOString();
+  for (const [email, level] of [["carmen.ortiz@premiumpalace.example", "40"], ["ellis.hart@premiumpalace.example", "35"]] as const) {
+    const agent = await getAgentByEmail(sql, email);
+    if (agent) await sql.run("UPDATE agents SET comp_division = 'loa', comp_thrive_level = ?, updated_at = ? WHERE id = ?", [level, stamp, agent.id]);
+  }
+  await sql.run("INSERT INTO app_flags (key, value) VALUES ('loa_demo_v1', ?)", [stamp]);
 }
