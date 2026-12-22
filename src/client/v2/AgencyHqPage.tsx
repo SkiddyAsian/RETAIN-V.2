@@ -351,7 +351,7 @@ function ClientDeals() {
                         value={row.pipeline}
                         options={pipelineDispositionOptions(row.pipeline)}
                         label={`Disposition for ${row.clientName}`}
-                        disabled={row.viewOnly || !isPipelineStatus(row.pipeline) || row.pipeline === "Cancelled"}
+                        disabled={row.viewOnly || !isPipelineStatus(row.pipeline)}
                         onSave={async (next) => {
                           try {
                             await api(`/api/deals/${row.id}`, { method: "PATCH", body: JSON.stringify({ pipeline: next }) });

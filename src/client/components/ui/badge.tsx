@@ -9,6 +9,7 @@ const tones: Record<string, string> = {
   "Lapse pending": "bg-copper/10 text-copper",
   Lapsed: "bg-danger/10 text-danger",
   Cancelled: "bg-ink/5 text-muted",
+  Surrendered: "bg-ink/5 text-muted",
   "Not taken": "bg-ink/5 text-muted",
   Withdrawn: "bg-ink/5 text-muted",
   Closed: "bg-ink/5 text-muted",

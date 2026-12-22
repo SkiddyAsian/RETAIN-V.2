@@ -58,16 +58,20 @@ describe("pipeline cancel logs a chargeback", () => {
     expect((await chargebackBoard(sql, casey.id, {}, today)).rows).toHaveLength(1);
   });
 
-  it("keeps the auto-logged chargeback when a cancelled deal cannot move back, and reverses it if the deal does leave Cancelled", async () => {
+  it("reverses the auto-logged chargeback when a cancelled deal leaves Cancelled, and leaves a manual chargeback", async () => {
     const sql = createSql();
     const casey = await agent(sql, "casey@example.com", "Casey Mora");
     const deal = await submitDeal(sql, casey.id, { ...dealInput, policyNumber: "AE-CB-2" }, now);
     await updateDeal(sql, casey.id, deal!.id, { pipeline: "Cancelled" }, now);
     await saveChargeback(sql, casey.id, null, { clientName: "Ada Example", amount: 25, chargedOn: today, reason: "Other", notes: "Manual follow-up" }, now);
 
-    await expect(updateDeal(sql, casey.id, deal!.id, { pipeline: "Approved" }, now)).rejects.toThrow(/stays cancelled/);
-    expect((await chargebackBoard(sql, casey.id, {}, today)).rows).toHaveLength(2);
+    const restored = await updateDeal(sql, casey.id, deal!.id, { pipeline: "Approved" }, now);
+    expect(restored?.pipeline_status).toBe("Approved");
+    const afterLeave = await chargebackBoard(sql, casey.id, {}, today);
+    expect(afterLeave.rows).toHaveLength(1);
+    expect(afterLeave.rows[0]?.notes).toBe("Manual follow-up");
 
+    await updateDeal(sql, casey.id, deal!.id, { pipeline: "Cancelled" }, now);
     await reversePipelineChargeback(sql, casey.id, deal!.id, now);
     const afterReverse = await chargebackBoard(sql, casey.id, {}, today);
     expect(afterReverse.rows).toHaveLength(1);
@@ -75,10 +79,27 @@ describe("pipeline cancel logs a chargeback", () => {
     expect(afterReverse.totals.allTime).toBe(25);
 
     await ensurePipelineChargeback(sql, casey.id, deal!.id, "2026-12-23T15:00:00.000Z");
-    const restored = await chargebackBoard(sql, casey.id, {}, today);
-    expect(restored.rows.filter((row) => row.source === PIPELINE_CHARGEBACK_SOURCE)).toHaveLength(1);
-    expect(restored.rows).toHaveLength(2);
+    const relogged = await chargebackBoard(sql, casey.id, {}, today);
+    expect(relogged.rows.filter((row) => row.source === PIPELINE_CHARGEBACK_SOURCE)).toHaveLength(1);
+    expect(relogged.rows).toHaveLength(2);
     const stored = await sql.all<{ id: string }>("SELECT id FROM chargebacks WHERE agent_id = ? AND policy_id = ?", [casey.id, deal!.id]);
     expect(stored).toHaveLength(1);
+  });
+
+  it("treats Surrendered like Cancelled for the pipeline chargeback and keeps one row when switching between them", async () => {
+    const sql = createSql();
+    const casey = await agent(sql, "casey@example.com", "Casey Mora");
+    const deal = await submitDeal(sql, casey.id, { ...dealInput, policyNumber: "AE-CB-3" }, now);
+    await updateDeal(sql, casey.id, deal!.id, { pipeline: "Surrendered" }, now);
+    expect((await chargebackBoard(sql, casey.id, {}, today)).rows.filter((row) => row.source === PIPELINE_CHARGEBACK_SOURCE)).toHaveLength(1);
+
+    await updateDeal(sql, casey.id, deal!.id, { pipeline: "Cancelled" }, now);
+    expect((await chargebackBoard(sql, casey.id, {}, today)).rows.filter((row) => row.source === PIPELINE_CHARGEBACK_SOURCE)).toHaveLength(1);
+    const stored = await sql.all<{ id: string }>("SELECT id FROM chargebacks WHERE agent_id = ? AND policy_id = ?", [casey.id, deal!.id]);
+    expect(stored).toHaveLength(1);
+
+    const restored = await updateDeal(sql, casey.id, deal!.id, { pipeline: "Approved" }, now);
+    expect(restored?.pipeline_status).toBe("Approved");
+    expect((await chargebackBoard(sql, casey.id, {}, today)).rows.filter((row) => row.source === PIPELINE_CHARGEBACK_SOURCE)).toHaveLength(0);
   });
 });

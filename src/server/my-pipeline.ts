@@ -4,7 +4,7 @@ import { downline } from "./agency";
 import { HttpError } from "./repo";
 import type { Sql } from "./sql";
 
-const STATUSES = ["Underwriting", "Approved", "Issue Paid", "Cancelled"] as const;
+const STATUSES = ["Underwriting", "Approved", "Issue Paid", "Cancelled", "Surrendered"] as const;
 type Status = (typeof STATUSES)[number];
 
 type Row = {
@@ -36,7 +36,7 @@ export async function myPipeline(
   const deals = (await policiesFor(sql, people.map((person) => person.id))).filter((row) => inRange((row.sold_date || row.created_at).slice(0, 10), range));
   const presented = deals.map((row) => present(row, people, input.today));
   const visible = input.agentId ? presented.filter((row) => row.agentId === input.agentId) : presented;
-  const active = presented.filter((row) => row.pipeline !== "Cancelled");
+  const active = presented.filter((row) => row.pipeline !== "Cancelled" && row.pipeline !== "Surrendered");
   const totals = premiumTotals(active.map((row) => row.annualPremium));
   const premium = totals.premium;
   return {
@@ -66,7 +66,8 @@ export async function myPipeline(
           approved: mine.filter((row) => row.pipeline === "Approved").length,
           issuePaid: mine.filter((row) => row.pipeline === "Issue Paid").length,
           cancelled: mine.filter((row) => row.pipeline === "Cancelled").length,
-          premium: sum(mine.filter((row) => row.pipeline !== "Cancelled").map((row) => row.annualPremium)),
+          surrendered: mine.filter((row) => row.pipeline === "Surrendered").length,
+          premium: sum(mine.filter((row) => row.pipeline !== "Cancelled" && row.pipeline !== "Surrendered").map((row) => row.annualPremium)),
         };
       })
       .sort((a, b) => b.premium - a.premium),
@@ -116,7 +117,7 @@ function chart(rows: { soldDate: string; annualPremium: number | null; pipeline:
   const points: { day: string; premium: number }[] = [];
   let cursor = from;
   while (cursor <= to && points.length < 62) {
-    const premium = sum(rows.filter((row) => row.pipeline !== "Cancelled" && row.soldDate === cursor).map((row) => row.annualPremium));
+    const premium = sum(rows.filter((row) => row.pipeline !== "Cancelled" && row.pipeline !== "Surrendered" && row.soldDate === cursor).map((row) => row.annualPremium));
     points.push({ day: cursor, premium });
     cursor = addDays(cursor, 1);
   }
@@ -154,7 +155,7 @@ export async function platformDesk(sql: Sql, input: { view?: "mine" | "downline"
   const named = scoped.map((person) => ({ id: person.id, name: person.name, viewOnly: true }));
   const presented = deals.map((row) => present(row, named, input.today));
   const visible = input.agentId ? presented.filter((row) => row.agentId === input.agentId) : presented;
-  const active = visible.filter((row) => row.pipeline !== "Cancelled");
+  const active = visible.filter((row) => row.pipeline !== "Cancelled" && row.pipeline !== "Surrendered");
   const totals = premiumTotals(active.map((row) => row.annualPremium));
   const premium = totals.premium;
   const recruits = scoped.length
@@ -194,7 +195,8 @@ export async function platformDesk(sql: Sql, input: { view?: "mine" | "downline"
           approved: mine.filter((row) => row.pipeline === "Approved").length,
           issuePaid: mine.filter((row) => row.pipeline === "Issue Paid").length,
           cancelled: mine.filter((row) => row.pipeline === "Cancelled").length,
-          premium: sum(mine.filter((row) => row.pipeline !== "Cancelled").map((row) => row.annualPremium)),
+          surrendered: mine.filter((row) => row.pipeline === "Surrendered").length,
+          premium: sum(mine.filter((row) => row.pipeline !== "Cancelled" && row.pipeline !== "Surrendered").map((row) => row.annualPremium)),
         };
       })
       .sort((a, b) => b.premium - a.premium),
@@ -229,7 +231,7 @@ export async function pipelineNavCounts(sql: Sql, agentId: string, today: string
   let stuck = 0;
   for (const row of rows) {
     const pipeline = (STATUSES as readonly string[]).includes(row.pipeline_status) ? row.pipeline_status : "Underwriting";
-    if (pipeline === "Cancelled") continue;
+    if (pipeline === "Cancelled" || pipeline === "Surrendered") continue;
     active += 1;
     const started = pipeline === "Approved"
       ? row.approved_at || row.sold_date || row.created_at

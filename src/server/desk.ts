@@ -175,7 +175,7 @@ export async function updateDeal(
   sql: Sql,
   agentId: string,
   id: string,
-  input: { carrier?: string; product?: string; pipeline?: string; annualPremium?: number; phone?: string; effectiveDate?: string; soldDate?: string; needsCancel?: boolean },
+  input: { carrier?: string; product?: string; pipeline?: string; annualPremium?: number; phone?: string; effectiveDate?: string; soldDate?: string; needsCancel?: boolean; clientName?: string; issuePaidAt?: string },
   now: string,
 ) {
   const deal = await getDeal(sql, agentId, id);
@@ -183,6 +183,12 @@ export async function updateDeal(
   if (input.annualPremium !== undefined && (!Number.isFinite(input.annualPremium) || input.annualPremium <= 0)) {
     throw new HttpError("Enter an annual premium greater than 0.", 400);
   }
+  if (input.clientName !== undefined && !input.clientName.trim()) throw new HttpError("Enter a client name.", 400);
+  if (input.issuePaidAt !== undefined && input.issuePaidAt && !/^\d{4}-\d{2}-\d{2}$/.test(input.issuePaidAt.slice(0, 10))) {
+    throw new HttpError("Enter the issue paid date as YYYY-MM-DD.", 400);
+  }
+  if (input.soldDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.soldDate.slice(0, 10))) throw new HttpError("Enter the sold date as YYYY-MM-DD.", 400);
+  if (input.effectiveDate && !/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveDate.slice(0, 10))) throw new HttpError("Enter the draft date as YYYY-MM-DD.", 400);
   const pipeline = input.pipeline && isPipelineStatus(input.pipeline) ? input.pipeline : (deal.pipeline_status as PipelineStatus);
   let change;
   try {
@@ -195,10 +201,11 @@ export async function updateDeal(
     throw new HttpError(error instanceof Error ? error.message : "That status change is not allowed.", 400);
   }
   await sql.run(
-    `UPDATE policies SET carrier = ?, product = ?, phone = ?, phone_digits = ?, annual_premium = ?, monthly_premium = ?,
+    `UPDATE policies SET client_name = ?, carrier = ?, product = ?, phone = ?, phone_digits = ?, annual_premium = ?, monthly_premium = ?,
       sold_date = ?, effective_date = ?, needs_cancel = ?, pipeline_status = ?, approved_at = ?, issue_paid_at = ?,
       status = ?, updated_at = ? WHERE agent_id = ? AND id = ?`,
     [
+      input.clientName?.trim() || deal.client_name,
       input.carrier?.trim() || deal.carrier,
       input.product?.trim() || deal.product,
       input.phone?.trim() || deal.phone,
@@ -210,7 +217,7 @@ export async function updateDeal(
       input.needsCancel == null ? deal.needs_cancel : input.needsCancel ? 1 : 0,
       change.pipeline,
       change.approvedAt,
-      change.issuePaidAt,
+      input.issuePaidAt && change.pipeline === "Issue Paid" ? `${input.issuePaidAt.slice(0, 10)}T12:00:00.000Z` : change.issuePaidAt,
       change.inForce,
       now,
       agentId,
@@ -320,7 +327,7 @@ export async function tracker(sql: Sql, agentId: string, input: { hero: "annual"
     [agentId],
   );
   const heroRange = timeframeRange(input.hero === "annual" ? "ytd" : "mtd", input.today);
-  const heroDeals = deals.filter((row) => shownPipeline(row) !== "Cancelled" && inRange((row.sold_date || row.created_at).slice(0, 10), heroRange));
+  const heroDeals = deals.filter((row) => shownPipeline(row) !== "Cancelled" && shownPipeline(row) !== "Surrendered" && inRange((row.sold_date || row.created_at).slice(0, 10), heroRange));
   const heroPremium = sum(heroDeals.map((row) => premiumOf(row.annual_premium)));
   const open = deals.filter((row) => {
     const pipeline = shownPipeline(row);
@@ -329,7 +336,7 @@ export async function tracker(sql: Sql, agentId: string, input: { hero: "annual"
   const openCommission = sum(open.map((row) => commissionOf(premiumOf(row.annual_premium), comp)));
   const split = pipelineSplit(openCommission, advancePercent);
   const cardRange = { from: input.cardFrom, to: input.cardTo };
-  const cardDeals = deals.filter((row) => shownPipeline(row) !== "Cancelled" && inRange((row.sold_date || row.created_at).slice(0, 10), cardRange));
+  const cardDeals = deals.filter((row) => shownPipeline(row) !== "Cancelled" && shownPipeline(row) !== "Surrendered" && inRange((row.sold_date || row.created_at).slice(0, 10), cardRange));
   const issued = cardDeals.filter((row) => shownPipeline(row) === "Issue Paid");
   const cardKpis = kpis.filter((row) => inRange(row.day, cardRange));
   const cardPremium = premiumTotals(cardDeals.map((row) => row.annual_premium));
@@ -475,7 +482,7 @@ function groupDays(
   deals: DealRow[],
 ) {
   return [...kpis].sort((a, b) => (a.day < b.day ? 1 : -1)).map((row) => {
-    const dayDeals = deals.filter((deal) => shownPipeline(deal) !== "Cancelled" && (deal.sold_date || "").slice(0, 10) === row.day);
+    const dayDeals = deals.filter((deal) => shownPipeline(deal) !== "Cancelled" && shownPipeline(deal) !== "Surrendered" && (deal.sold_date || "").slice(0, 10) === row.day);
     return {
       ...row,
       deals: dayDeals.length,
@@ -488,7 +495,7 @@ function carrierMix(deals: DealRow[]) {
   const map = new Map<string, { submitted: number; issued: number }>();
   for (const deal of deals) {
     const pipeline = shownPipeline(deal);
-    if (pipeline === "Cancelled" || !pipeline) continue;
+    if (pipeline === "Cancelled" || pipeline === "Surrendered" || !pipeline) continue;
     const current = map.get(deal.carrier) ?? { submitted: 0, issued: 0 };
     current.submitted += 1;
     if (pipeline === "Issue Paid") current.issued += 1;

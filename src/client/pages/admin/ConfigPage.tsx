@@ -86,7 +86,7 @@ export function AdminConfigPage() {
       </section>
       <section className="grid gap-3 rounded-2xl border border-line bg-card p-4">
         <h2 className="font-display text-2xl">Tables, statuses, and attention</h2>
-        <p className="text-sm text-muted">Pipeline statuses: Underwriting, Approved, Issue Paid, Cancelled.</p>
+        <p className="text-sm text-muted">Pipeline statuses: Underwriting, Approved, Issue Paid, Cancelled, Surrendered.</p>
         <div className="flex flex-wrap gap-3 text-sm">
           <Link className="text-teal underline" to="/carriers">Carrier table</Link>
           <Link className="text-teal underline" to="/licensing">Licensing table</Link>

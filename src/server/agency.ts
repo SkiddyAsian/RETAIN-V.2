@@ -51,8 +51,8 @@ export async function agencySummary(sql: Sql, actorId: string, timeframe: Timefr
   const ids = people.map((person) => person.id);
   const deals = await policiesFor(sql, ids);
   const kpis = await kpisFor(sql, ids);
-  const currentDeals = deals.filter((row) => row.pipeline_status !== "Cancelled" && inRange(row.sold_date || row.created_at.slice(0, 10), range));
-  const priorDeals = deals.filter((row) => row.pipeline_status !== "Cancelled" && inRange(row.sold_date || row.created_at.slice(0, 10), previous));
+  const currentDeals = deals.filter((row) => row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered" && inRange(row.sold_date || row.created_at.slice(0, 10), range));
+  const priorDeals = deals.filter((row) => row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered" && inRange(row.sold_date || row.created_at.slice(0, 10), previous));
   const currentPremium = premiumTotals(currentDeals.map((row) => row.annual_premium));
   const premium = currentPremium.premium;
   const priorPremium = premiumTotals(priorDeals.map((row) => row.annual_premium)).premium;
@@ -107,15 +107,15 @@ export async function endOfDay(sql: Sql, actorId: string, date: string | null, n
   const kpis = await kpisFor(sql, ids);
   const weekStart = mondayOf(day);
   const monthStart = `${day.slice(0, 7)}-01`;
-  const writers = new Set(deals.filter((row) => (row.sold_date || "").slice(0, 10) === day && row.pipeline_status !== "Cancelled").map((row) => row.agent_id));
+  const writers = new Set(deals.filter((row) => (row.sold_date || "").slice(0, 10) === day && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered").map((row) => row.agent_id));
   const goal = sum(people.map((person) => Number(person.monthly_goal || 0)));
-  const monthPremium = sum(deals.filter((row) => row.pipeline_status !== "Cancelled" && (row.sold_date || "") >= monthStart && (row.sold_date || "") <= day).map((row) => premiumOf(row.annual_premium)));
+  const monthPremium = sum(deals.filter((row) => row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered" && (row.sold_date || "") >= monthStart && (row.sold_date || "") <= day).map((row) => premiumOf(row.annual_premium)));
   const rows = people.map((person) => {
-    const dayDeals = deals.filter((row) => row.agent_id === person.id && (row.sold_date || "").slice(0, 10) === day && row.pipeline_status !== "Cancelled");
-    const weekDeals = deals.filter((row) => row.agent_id === person.id && (row.sold_date || "") >= weekStart && (row.sold_date || "") <= day && row.pipeline_status !== "Cancelled");
-    const monthDeals = deals.filter((row) => row.agent_id === person.id && (row.sold_date || "") >= monthStart && (row.sold_date || "") <= day && row.pipeline_status !== "Cancelled");
+    const dayDeals = deals.filter((row) => row.agent_id === person.id && (row.sold_date || "").slice(0, 10) === day && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered");
+    const weekDeals = deals.filter((row) => row.agent_id === person.id && (row.sold_date || "") >= weekStart && (row.sold_date || "") <= day && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered");
+    const monthDeals = deals.filter((row) => row.agent_id === person.id && (row.sold_date || "") >= monthStart && (row.sold_date || "") <= day && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered");
     const activity = kpis.find((row) => row.agent_id === person.id && row.day === day);
-    const last = deals.filter((row) => row.agent_id === person.id && row.pipeline_status !== "Cancelled" && row.sold_date).map((row) => row.sold_date as string).sort().at(-1) || null;
+    const last = deals.filter((row) => row.agent_id === person.id && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered" && row.sold_date).map((row) => row.sold_date as string).sort().at(-1) || null;
     return {
       id: person.id,
       name: person.name,
@@ -135,7 +135,7 @@ export async function endOfDay(sql: Sql, actorId: string, date: string | null, n
       leadSpend: Number(activity?.lead_spend || 0),
     };
   });
-  const sold = deals.filter((row) => (row.sold_date || "").slice(0, 10) === day && row.pipeline_status !== "Cancelled").map((row) => ({
+  const sold = deals.filter((row) => (row.sold_date || "").slice(0, 10) === day && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered").map((row) => ({
     agent: people.find((person) => person.id === row.agent_id)?.name || "",
     client: row.client_name,
     carrier: row.carrier,
@@ -154,7 +154,7 @@ export async function endOfDay(sql: Sql, actorId: string, date: string | null, n
     sold,
     bars: lastSellingDays(day, 14).map((item) => ({
       day: item,
-      premium: sum(deals.filter((row) => (row.sold_date || "").slice(0, 10) === item && row.pipeline_status !== "Cancelled").map((row) => premiumOf(row.annual_premium))),
+      premium: sum(deals.filter((row) => (row.sold_date || "").slice(0, 10) === item && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered").map((row) => premiumOf(row.annual_premium))),
     })),
   };
 }

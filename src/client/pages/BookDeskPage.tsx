@@ -151,7 +151,7 @@ export function BookDeskPage() {
                 <td className="whitespace-nowrap text-muted tabular-nums">{deal.effectiveDate || ""}</td>
                 <td>
                   <div className="flex justify-end gap-1.5 whitespace-nowrap">
-                    {deal.pipeline !== "Issue Paid" && deal.pipeline !== "Cancelled" ? (
+                    {deal.pipeline !== "Issue Paid" && deal.pipeline !== "Cancelled" && deal.pipeline !== "Surrendered" ? (
                       <button type="button" className="v2-tap rounded-full border border-teal/40 bg-teal/10 px-2.5 py-1 text-xs text-teal transition-colors hover:bg-teal/20" onClick={() => void issuePaid(deal.id)}>✓ Issue paid</button>
                     ) : null}
                     <button type="button" className="v2-tap rounded-full border border-line px-2.5 py-1 text-xs text-muted transition-colors hover:border-teal/40 hover:text-ink" onClick={() => setEditing(deal)}>Edit</button>
@@ -202,7 +202,7 @@ function EditDeal({ deal, onClose, onSaved }: { deal: Deal | null; onClose: () =
             }} />
           </label>
           <select className="h-10 rounded-lg border border-line bg-card px-3" value={form.pipeline} onChange={(event) => setForm({ ...form, pipeline: event.target.value })}>
-            {["Underwriting", "Approved", "Issue Paid", "Cancelled"].map((status) => <option key={status}>{status}</option>)}
+            {["Underwriting", "Approved", "Issue Paid", "Cancelled", "Surrendered"].map((status) => <option key={status}>{status}</option>)}
           </select>
           <Button type="submit">Save</Button>
         </form>

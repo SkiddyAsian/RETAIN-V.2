@@ -63,7 +63,7 @@ export async function loaPortal(sql: Sql, actorId: string, platformOwner: boolea
     )
     : [];
   const month = today.slice(0, 7);
-  const commissions = deals.filter((deal) => deal.pipeline_status !== "Cancelled").map((deal) => {
+  const commissions = deals.filter((deal) => deal.pipeline_status !== "Cancelled" && deal.pipeline_status !== "Surrendered").map((deal) => {
     const agent = agents.find((item) => item.id === deal.agent_id)!;
     const pay = loaDealPay({
       annualPremium: premiumOf(deal.annual_premium),
@@ -86,7 +86,7 @@ export async function loaPortal(sql: Sql, actorId: string, platformOwner: boolea
       ...pay,
     };
   });
-  const active = deals.filter((deal) => deal.pipeline_status !== "Cancelled");
+  const active = deals.filter((deal) => deal.pipeline_status !== "Cancelled" && deal.pipeline_status !== "Surrendered");
   const monthDeals = active.filter((deal) => (deal.sold_date || "").startsWith(month));
   const monthPay = commissions.filter((row) => row.soldDate.startsWith(month));
   const sum = (list: typeof commissions, pick: (row: (typeof commissions)[number]) => number | null) => round2(list.reduce((total, row) => total + (pick(row) ?? 0), 0));

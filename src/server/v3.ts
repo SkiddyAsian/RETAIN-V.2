@@ -464,7 +464,7 @@ export async function reversePipelineChargeback(sql: Sql, agentId: string, polic
 
 /** Keep the Chargeback tab in step with the deal's pipeline status. */
 export async function syncPipelineChargeback(sql: Sql, agentId: string, policyId: string, pipeline: string, now: string): Promise<void> {
-  if (pipeline === "Cancelled") await ensurePipelineChargeback(sql, agentId, policyId, now);
+  if (pipeline === "Cancelled" || pipeline === "Surrendered") await ensurePipelineChargeback(sql, agentId, policyId, now);
   else await reversePipelineChargeback(sql, agentId, policyId, now);
 }
 
@@ -497,7 +497,7 @@ export async function ensurePayoutChargeback(sql: Sql, agentId: string, policyId
 /** Reverse a payout chargeback unless the deal is still cancelled on the pipeline. */
 export async function reversePayoutChargeback(sql: Sql, agentId: string, policyId: string, now: string): Promise<void> {
   const deal = await sql.get<{ pipeline_status: string }>("SELECT pipeline_status FROM policies WHERE id = ? AND agent_id = ?", [policyId, agentId]);
-  if (deal?.pipeline_status === "Cancelled") return;
+  if (deal?.pipeline_status === "Cancelled" || deal?.pipeline_status === "Surrendered") return;
   await sql.run(
     `UPDATE chargebacks SET reversed_at = ?, updated_at = ?
      WHERE agent_id = ? AND policy_id = ? AND source IN (?, ?) AND (reversed_at IS NULL OR reversed_at = '')`,

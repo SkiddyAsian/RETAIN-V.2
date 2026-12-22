@@ -1,4 +1,4 @@
-import type { PipelineStatus } from "./pipeline";
+import { isLostPipeline, type PipelineStatus } from "./pipeline";
 
 /** Distinct carrier colors from the Carrier Mix reference, largest share first. */
 export const CARRIER_COLORS = ["#D4AF37", "#14B8A6", "#8B5CF6", "#5EEAD4", "#C4B5FD", "#60A5FA", "#F59E0B", "#F472B6", "#34D399", "#FB7185"] as const;
@@ -60,6 +60,7 @@ export const STAGE_FILTERS: { status: PipelineStatus | ""; label: string }[] = [
   { status: "Approved", label: stageLabel("Approved") },
   { status: "Issue Paid", label: stageLabel("Issue Paid") },
   { status: "Cancelled", label: stageLabel("Cancelled") },
+  { status: "Surrendered", label: stageLabel("Surrendered") },
 ];
 
 /** "4 deals" when the list is unfiltered, otherwise "Showing 2 of 5". */
@@ -117,7 +118,7 @@ export function initials(name: string): string {
 }
 
 export function dealNeedsAttention(policy: Pick<BoardPolicy, "pipeline" | "daysInStatus" | "needsAttention">): boolean {
-  if (policy.pipeline === "Issue Paid" || policy.pipeline === "Cancelled") return false;
+  if (policy.pipeline === "Issue Paid" || isLostPipeline(policy.pipeline)) return false;
   return policy.needsAttention || policy.daysInStatus >= 14;
 }
 
@@ -152,7 +153,7 @@ export function carrierMix(policies: BoardPolicy[]): { rows: CarrierShare[]; mis
   const totals = new Map<string, number>();
   let missing = 0;
   for (const policy of policies) {
-    if (policy.pipeline === "Cancelled") continue;
+    if (isLostPipeline(policy.pipeline)) continue;
     const premium = premiumOf(policy.annualPremium);
     if (!premium) {
       missing += 1;
@@ -192,7 +193,8 @@ export function stageCards(policies: BoardPolicy[]): StageCard[] {
   const approved = bucket("Approved");
   const issued = bucket("Issue Paid");
   const cancelled = bucket("Cancelled");
-  const leftUnderwriting = approved.length + issued.length + cancelled.length;
+  const surrendered = bucket("Surrendered");
+  const leftUnderwriting = approved.length + issued.length + cancelled.length + surrendered.length;
   const reachedApproved = approved.length + issued.length;
   return [
     {
@@ -223,11 +225,18 @@ export function stageCards(policies: BoardPolicy[]): StageCard[] {
       chip: cancelled.length ? "Left the funnel" : null,
       hint: cancelled.length ? "Cancelled life insurance policies in this window." : null,
     },
+    {
+      status: "Surrendered",
+      count: surrendered.length,
+      premium: sum(surrendered),
+      chip: surrendered.length ? "Left the funnel" : null,
+      hint: surrendered.length ? "Surrendered life insurance policies in this window." : null,
+    },
   ];
 }
 
 export function boardSummary(policies: BoardPolicy[]): { premium: number; deals: number; averageMonthly: number; issuePaid: number } {
-  const active = policies.filter((policy) => policy.pipeline !== "Cancelled");
+  const active = policies.filter((policy) => !isLostPipeline(policy.pipeline));
   const counted = active.filter((policy) => premiumOf(policy.annualPremium) > 0);
   const premium = Math.round(counted.reduce((total, policy) => total + premiumOf(policy.annualPremium), 0) * 100) / 100;
   const issued = policies.filter((policy) => policy.pipeline === "Issue Paid");
@@ -244,11 +253,11 @@ export function boardSummary(policies: BoardPolicy[]): { premium: number; deals:
 export function cashflowSteps(policy: Pick<BoardPolicy, "pipeline" | "daysInStatus" | "needsAttention">): FlowStep[] {
   const attention = dealNeedsAttention(policy);
   const dayNote = `${policy.daysInStatus} ${policy.daysInStatus === 1 ? "day" : "days"}`;
-  if (policy.pipeline === "Cancelled") {
+  if (isLostPipeline(policy.pipeline)) {
     return FLOW_LABELS.map((label, index) => ({
       label,
       state: index === 0 ? "done" : "off",
-      note: index === 0 ? "Cancelled" : "",
+      note: index === 0 ? policy.pipeline : "",
     }));
   }
   const current = policy.pipeline === "Underwriting" ? 1 : policy.pipeline === "Approved" ? 2 : 3;
@@ -287,7 +296,7 @@ export function checklistFor(
   const carrier = policy.carrier || "the carrier";
   const approved = policy.pipeline === "Approved" || policy.pipeline === "Issue Paid";
   const paid = policy.pipeline === "Issue Paid";
-  const cancelled = policy.pipeline === "Cancelled";
+  const cancelled = isLostPipeline(policy.pipeline);
   return [
     {
       id: null,
@@ -319,8 +328,8 @@ export function checklistFor(
 export function coachTip(policy: { clientName: string; carrier: string; pipeline: PipelineStatus; daysInStatus: number; needsAttention: boolean }): string {
   const name = policy.clientName.trim().split(/\s+/)[0] || "This client";
   const carrier = policy.carrier.trim() || "the carrier";
-  if (policy.pipeline === "Cancelled") {
-    return `${name}'s life insurance policy was cancelled. Review what happened before writing a replacement, and do not treat the coverage as in force.`;
+  if (isLostPipeline(policy.pipeline)) {
+    return `${name}'s life insurance policy was ${policy.pipeline === "Surrendered" ? "surrendered" : "cancelled"}. Review what happened before writing a replacement, and do not treat the coverage as in force.`;
   }
   if (policy.pipeline === "Issue Paid") {
     return `${name} is issue paid with ${carrier}. Confirm the welcome packet arrived and the draft date matches the application.`;

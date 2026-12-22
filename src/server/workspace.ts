@@ -122,7 +122,7 @@ export async function leaderboard(sql: Sql, actorId: string, timeframe: Timefram
     ids,
   );
   const rows = people.map((person) => {
-    const mine = deals.filter((row) => row.agent_id === person.id && row.pipeline_status !== "Cancelled" && inRange((row.sold_date || row.created_at).slice(0, 10), range));
+    const mine = deals.filter((row) => row.agent_id === person.id && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered" && inRange((row.sold_date || row.created_at).slice(0, 10), range));
     return {
       id: person.id,
       name: person.name,

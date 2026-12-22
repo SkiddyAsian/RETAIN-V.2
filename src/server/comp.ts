@@ -306,7 +306,7 @@ export async function commissionTotals(sql: Sql, agentId: string) {
   const sum = { total: 0, advance: 0, backend: 0, deals: 0, missing: 0 };
   const terms = new Map<number, { months: number; label: string; deals: number; advance: number; remaining: number }>();
   for (const row of rows) {
-    if (row.pipeline_status === "Cancelled") continue;
+    if (row.pipeline_status === "Cancelled" || row.pipeline_status === "Surrendered") continue;
     if (row.snap_commission == null) {
       sum.missing += 1;
       continue;
@@ -324,7 +324,7 @@ export async function commissionTotals(sql: Sql, agentId: string) {
   }
   const paid = await sql.get<{ amount: number | null }>(
     `SELECT SUM(COALESCE(paid_amount, expected_amount)) AS amount FROM payouts x JOIN policies p ON p.id = x.policy_id
-      WHERE x.agent_id = ? AND x.status = 'paid' AND p.pipeline_status != 'Cancelled'`,
+      WHERE x.agent_id = ? AND x.status = 'paid' AND p.pipeline_status NOT IN ('Cancelled', 'Surrendered')`,
     [agentId],
   );
   const { comp } = await getCompSelection(sql, agentId);

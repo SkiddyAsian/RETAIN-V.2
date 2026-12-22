@@ -154,7 +154,7 @@ export function LeaderboardPage() {
               ))}
             </ul>
           </section>
-          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted"><Sparkles className="h-3 w-3" /> Arrows compare with {data.prevLabel}. Cancelled deals do not count.</p>
+          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted"><Sparkles className="h-3 w-3" /> Arrows compare with {data.prevLabel}. Cancelled and surrendered deals do not count.</p>
         </>
       ) : null}
     </div>

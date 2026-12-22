@@ -172,6 +172,7 @@ import { leaderboard as leaderboardV2,
 } from "../src/server/v2";
 import { carrierLevels, chargebackBoard, chargebackImpact, createCustomField, customValuesFor, deleteChargeback, deleteCustomField, deleteRetention, getPrefs, listCustomFields, listRetention, saveChargeback, savePrefs, saveRetention, setCarrierLevel, setCarrierPortal, setCustomValues, updateCustomField } from "../src/server/v3";
 import { addPayoutNote, addPayoutPolicy, payoutDesk, savePayoutCarrier, savePayoutDisposition } from "../src/server/payout-desk";
+import { addClientPolicy, addPolicyNote, policyEditor, removeClientPolicy, savePolicyEditor } from "../src/server/policy-editor";
 import { loaPortal, loaPortalAccess, setLoaAgentComp } from "../src/server/loa";
 import { retentionSummary } from "../src/domain/retention";
 import { chargebacksCsv } from "../src/domain/chargebacks";
@@ -685,6 +686,8 @@ authed.patch("/deals/:id", async (c) => {
     carrier: body.carrier == null ? undefined : String(body.carrier),
     product: body.product == null ? undefined : String(body.product),
     pipeline: body.pipeline == null ? undefined : String(body.pipeline),
+    clientName: body.clientName == null ? undefined : String(body.clientName),
+    issuePaidAt: body.issuePaidAt == null ? undefined : String(body.issuePaidAt),
     annualPremium: body.annualPremium == null || body.annualPremium === "" ? undefined : Number(body.annualPremium),
     phone: body.phone == null ? undefined : String(body.phone),
     effectiveDate: body.effectiveDate == null ? undefined : String(body.effectiveDate),
@@ -699,6 +702,40 @@ authed.patch("/deals/:id", async (c) => {
     await syncPayouts(c.get("sql"), c.get("agent").id, deal.id, nowIso);
   }
   return c.json({ deal: deal ? { ...deal, snapshot } : deal });
+});
+
+authed.get("/deals/:id/editor", async (c) => c.json(await policyEditor(c.get("sql"), c.get("agent").id, c.req.param("id"), new Date().toISOString())));
+
+authed.patch("/deals/:id/editor", async (c) => {
+  const body = await readJson(c);
+  return c.json(await savePolicyEditor(c.get("sql"), c.get("agent").id, c.req.param("id"), {
+    clientName: body.clientName == null ? undefined : String(body.clientName),
+    carrier: body.carrier == null ? undefined : String(body.carrier),
+    product: body.product == null ? undefined : String(body.product),
+    annualPremium: body.annualPremium == null || body.annualPremium === "" ? undefined : Number(body.annualPremium),
+    soldDate: body.soldDate == null ? undefined : String(body.soldDate),
+    draftDate: body.draftDate == null ? undefined : String(body.draftDate),
+    pipeline: body.pipeline == null ? undefined : String(body.pipeline),
+    issuePaidDate: body.issuePaidDate == null ? undefined : String(body.issuePaidDate),
+  }, new Date().toISOString()));
+});
+
+authed.post("/deals/:id/policies", async (c) => {
+  const body = await readJson(c);
+  return c.json(await addClientPolicy(c.get("sql"), c.get("agent").id, c.req.param("id"), {
+    carrier: body.carrier == null ? undefined : String(body.carrier),
+    product: body.product == null ? undefined : String(body.product),
+    annualPremium: body.annualPremium == null ? undefined : Number(body.annualPremium),
+  }, new Date().toISOString()), 201);
+});
+
+authed.delete("/deals/:id/policies/:policyId", async (c) => {
+  return c.json(await removeClientPolicy(c.get("sql"), c.get("agent").id, c.req.param("id"), c.req.param("policyId")));
+});
+
+authed.post("/deals/:id/notes", async (c) => {
+  const body = await readJson(c);
+  return c.json(await addPolicyNote(c.get("sql"), c.get("agent").id, c.req.param("id"), String(body.body ?? ""), new Date().toISOString()), 201);
 });
 
 authed.post("/deals/:id/issue-paid", async (c) => {
