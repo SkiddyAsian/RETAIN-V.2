@@ -37,7 +37,7 @@ export function HatTrickChip({ scope = "personal" }: { scope?: "personal" | "tea
         <Flame className="h-3 w-3" /> Hat tricks: {data.periods.week} this week
       </button>
       {open ? (
-        <span className="absolute left-0 top-7 z-20 w-52 rounded-xl border border-[#D4AF37]/40 bg-[#0a0a0a] p-2 text-left text-[11px] text-ink shadow-xl" data-testid="hat-trick-popover">
+        <span className="absolute bottom-full left-0 z-50 mb-1 w-52 rounded-xl border border-[#D4AF37]/40 bg-[#0a0a0a] p-2 text-left text-[11px] text-ink shadow-xl" data-testid="hat-trick-popover">
           {PERIODS.map(([key, label]) => (
             <span key={key} className="flex justify-between gap-2 py-0.5"><span className="text-muted">{label}</span><span className="tabular-nums">{data.periods[key]}</span></span>
           ))}

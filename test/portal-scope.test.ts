@@ -122,6 +122,10 @@ describe("manager portal API", () => {
     expect(team.status).toBe(200);
     const managerGraph = await app.request(`${origin}/api/v2/home-production?scope=team&period=month`, { headers: { Cookie: managerCookie } }, env);
     expect(managerGraph.status).toBe(200);
-    expect(((await managerGraph.json()) as { scope: string }).scope).toBe("team");
+    const teamBody = (await managerGraph.json()) as { scope: string; breakdown?: unknown[]; goals?: { premiumMonth: { target: number } | null } };
+    expect(teamBody.scope).toBe("team");
+    expect(teamBody.breakdown?.length).toBeGreaterThan(0);
+    const otherProduction = await app.request(`${origin}/api/v2/production/mgr`, { headers: { Cookie: cookie } }, env);
+    expect(otherProduction.status).toBe(403);
   });
 });

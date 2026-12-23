@@ -41,7 +41,7 @@ export function SpotifyPlayer() {
             <button type="submit" className="rounded-full bg-[#D4AF37] px-3 py-1 text-xs font-semibold text-[#0a0a0a]">Save link</button>
           </form>
         ) : (
-          <iframe title="Spotify player" src={embed.embedUrl} width="100%" height="152" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" className="block border-0" />
+          <iframe title="Spotify player" src={embed.embedUrl} width="100%" height="80" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" className="block border-0" />
         )}
       </div>
       {open ? null : (
