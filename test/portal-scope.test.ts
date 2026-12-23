@@ -106,6 +106,8 @@ describe("manager portal API", () => {
     expect(personalGraph.status).toBe(200);
     const teamGraph = await app.request(`${origin}/api/v2/home-production?scope=team&period=month`, { headers: { Cookie: cookie } }, env);
     expect(teamGraph.status).toBe(403);
+    const otherHats = await app.request(`${origin}/api/v2/hat-tricks?agentId=mgr`, { headers: { Cookie: cookie } }, env);
+    expect(otherHats.status).toBe(403);
     const home = await app.request(`${origin}/api/v2/home`, { headers: { Cookie: cookie } }, env);
     expect(home.status).toBe(200);
     expect(((await home.json()) as { team: unknown }).team).toBeNull();

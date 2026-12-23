@@ -7,6 +7,7 @@ import { ApiError, api } from "../lib/api";
 import { cn } from "../lib/cn";
 import { Trend } from "./HomePage";
 import { BuildingView, HierarchyView } from "./TeamDesk";
+import { HatTrickCalendar } from "./HatTrick";
 import type { Game, Goal, Metrics, PayoutTotals, Week } from "./types";
 import { Bar, Card, Empty, METRIC_LABEL, PageHead, Pill, Ring, Stat, day, goalValue, money, pct, useApi } from "./ui";
 
@@ -69,6 +70,7 @@ export function ProgressPage() {
           <CompEditor data={data} onSaved={() => void reload()} />
         </Card>
       </div>
+      <HatTrickCalendar />
       <Card delay={100}>
         <h2 className="font-semibold text-ink">Metrics this month</h2>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">

@@ -91,6 +91,13 @@ export function streakFor(days: Map<string, DayActivity>, today: string): { curr
   return { current, best: Math.max(best, current), activeToday };
 }
 
+/** One hat trick is a day with 3 or more deals, the same rule as the Hat Trick badge. */
+export const HAT_TRICK_DEALS = 3;
+
+export function isHatTrick(deals: number): boolean {
+  return deals >= HAT_TRICK_DEALS;
+}
+
 export function mondayOf(iso: string): string {
   const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
   return addDays(iso, -((day + 6) % 7));
@@ -110,7 +117,7 @@ export function badgesFor(input: {
   const closeRate = input.totals.presentationsMonth ? input.totals.closesMonth / input.totals.presentationsMonth : 0;
   return [
     { id: "first-deal", name: "First Deal", detail: "Submit your first deal", icon: "rocket", earned: input.totals.deals >= 1 },
-    { id: "hat-trick", name: "Hat Trick", detail: "Close 3 deals in one day", icon: "flame", earned: input.days.some((day) => day.deals >= 3) },
+    { id: "hat-trick", name: "Hat Trick", detail: "Close 3 deals in one day", icon: "flame", earned: input.days.some((day) => isHatTrick(day.deals)) },
     { id: "dial-machine", name: "Dial Machine", detail: "Make 100 dials in one day", icon: "phone", earned: input.days.some((day) => day.dials >= 100) },
     { id: "five-figure-week", name: "Five Figure Week", detail: "Write $10,000 AP in one week", icon: "gem", earned: maxWeek >= 10000 },
     { id: "on-fire", name: "On Fire", detail: "5 day activity streak", icon: "zap", earned: input.bestStreak >= 5 },

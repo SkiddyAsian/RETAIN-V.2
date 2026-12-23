@@ -12,6 +12,7 @@ import { usePrefs } from "./prefs";
 import type { Goal, Home } from "./types";
 import { todayCards, todayClear, todayHeadline } from "../../domain/today";
 import { HomeProduction } from "./HomeProduction";
+import { HatTrickHomeCard } from "./HatTrick";
 import { Bar, Card, Empty, METRIC_LABEL, Pill, Ring, Stat, compact, day, goalValue, money, pct, refreshAll, useApi } from "./ui";
 
 function greeting() {
@@ -173,6 +174,7 @@ data.team ? (
       <TodayPanel data={data} />
       <StatRow data={data} period={statPeriod} setPeriod={setStatPeriod} />
       <HomeProduction />
+      <HatTrickHomeCard />
       <div className="grid gap-4 lg:grid-cols-3">
         {order.map((id) => {
           const widget = widgets[id];

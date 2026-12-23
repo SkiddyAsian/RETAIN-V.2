@@ -15,6 +15,7 @@ import { CARD_DESIGNS, cardFileName, drawMonthCard, monthCardBlob, type CardDesi
 import { DealDetailsDialog } from "./CustomFields";
 import { DailyChart, type RangeKey } from "./DailyChart";
 import { TotalApChart } from "./TotalApChart";
+import { HatTrickChip } from "./HatTrick";
 import { CommissionTotalsCard, snapshotLabel, type CommissionTotals, type DealSnapshot } from "./comp";
 import { CountUp, Odometer, Particles, Tilt, firstTimeThisSession, stagger, useMotion } from "./motion";
 import { usePrefs } from "./prefs";
@@ -252,6 +253,7 @@ export function ProductionPage() {
               {data.chargebacks.monthCount > 0 ? (
                 <Link to="/chargebacks" className="inline-flex items-center gap-1 rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger"><RotateCcw className="h-3 w-3" /> {data.chargebacks.monthCount} chargeback{data.chargebacks.monthCount === 1 ? "" : "s"} this month, {money(data.chargebacks.month)}</Link>
               ) : null}
+              <HatTrickChip />
             </div>
             <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted">
               {s.missingPremium ? `${s.missingPremium} ${s.missingPremium === 1 ? "policy" : "policies"} missing premium, left out of the total.` : `${s.dealsInPeriod} submitted ${period === "month" ? "this month" : "in this period"}.`}

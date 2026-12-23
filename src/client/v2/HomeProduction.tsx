@@ -3,6 +3,7 @@ import type { DailyPoint, ProductionPeriod } from "../../domain/production";
 import { useAuth } from "../auth";
 import { Odometer, Particles } from "./motion";
 import { usePrefs } from "./prefs";
+import { HatTrickChip } from "./HatTrick";
 import { TotalApChart } from "./TotalApChart";
 import { Segmented, money, useApi } from "./ui";
 
@@ -72,6 +73,7 @@ export function HomeProduction() {
           <div className="v2-bignum mt-1 !text-[clamp(2.4rem,8vw,4.5rem)] leading-none" data-testid="home-hero-ap">
             <Odometer text={money(data.totalAp)} replayKey={`${scope}-${period}-${data.totalAp}`} className="font-display text-[var(--g3)] drop-shadow-[0_0_24px_var(--g2)]" />
           </div>
+          <div className="mt-2"><HatTrickChip scope={scope} /></div>
           <p className="mt-2 text-xs text-muted">
             {data.dealsInPeriod} {data.dealsInPeriod === 1 ? "deal" : "deals"} in {data.label.toLowerCase()}
             {scope === "team" ? ` · ${data.people} ${data.people === 1 ? "person" : "people"}` : ""}
