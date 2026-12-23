@@ -34,14 +34,14 @@ export type MonthCardInput = {
 };
 
 const W = 1080;
-const SANS = "Outfit, Arial, sans-serif";
+const SANS = "Inter, Arial, sans-serif";
 const FONT_NEEDS: Record<CardDesign, string[]> = {
-  1: ["600 40px Fraunces", "500 20px Outfit"],
-  2: ["700 40px 'Space Grotesk'", "500 20px 'Space Grotesk'"],
-  3: ["700 40px Oswald", "500 20px Oswald", "500 20px Outfit"],
-  4: ["400 40px Anton", "500 20px Outfit"],
-  5: ["700 40px Cinzel", "600 20px Cinzel", "500 20px Outfit"],
-  6: ["600 40px Inter", "500 20px Inter"],
+  1: ["700 40px Inter", "500 20px Inter"],
+  2: ["700 40px Inter", "500 20px Inter"],
+  3: ["700 40px Inter", "500 20px Inter"],
+  4: ["700 40px Inter", "500 20px Inter"],
+  5: ["700 40px Inter", "500 20px Inter"],
+  6: ["700 40px Inter", "500 20px Inter"],
 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -255,7 +255,7 @@ function goldLuxe(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
   ctx.save();
   ctx.translate(0, oy);
   const s = stats(I);
-  const SERIF = "Fraunces, Georgia, serif";
+  const SERIF = "Inter, Arial, sans-serif";
   text(ctx, I.agencyLabel.toUpperCase(), W / 2, 150, { font: `600 24px ${SANS}`, color: a, align: "center", ls: 10 });
   text(ctx, I.appName, W / 2, 190, { font: `500 20px ${SANS}`, color: "#b5b5b5", align: "center", ls: 3 });
   text(ctx, "MONTH IN REVIEW", W / 2, 330, { font: `600 22px ${SANS}`, color: soft, align: "center", ls: 8 });
@@ -293,7 +293,7 @@ function goldLuxe(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
 // ---------- 2: Neon scoreboard ----------
 function neon(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
   const a = I.accent;
-  const F = "'Space Grotesk', Arial, sans-serif";
+  const F = "Inter, Arial, sans-serif";
   ctx.fillStyle = "#05060d";
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = `${a}14`;
@@ -365,7 +365,7 @@ function neon(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
 // ---------- 3: Sports trading card ----------
 function trading(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
   const a = I.accent;
-  const O = "Oswald, Impact, Arial, sans-serif";
+  const O = "Inter, Arial, sans-serif";
   ctx.fillStyle = "#0d0a05";
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = `${a}10`;
@@ -447,7 +447,7 @@ function trading(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
 // ---------- 4: Bold stat poster ----------
 function poster(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
   const a = I.accent;
-  const A = "Anton, Impact, Arial, sans-serif";
+  const A = "Inter, Arial, sans-serif";
   ctx.fillStyle = "#070707";
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = a;
@@ -489,7 +489,7 @@ function poster(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
 // ---------- 5: Dark marble championship ----------
 function marble(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
   const a = I.accent;
-  const C = "Cinzel, Georgia, serif";
+  const C = "Inter, Arial, sans-serif";
   const bg = ctx.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, "#1a1713");
   bg.addColorStop(0.5, "#0e0c0a");
