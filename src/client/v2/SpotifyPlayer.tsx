@@ -25,7 +25,7 @@ export function SpotifyPlayer() {
   }
 
   return (
-    <div className="fixed bottom-24 right-3 z-40 md:bottom-6 md:right-6" data-testid="spotify-player">
+    <div className="fixed bottom-24 left-3 z-40 md:bottom-6 md:left-6" data-testid="spotify-player">
       <div className={open ? "w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#D4AF37]/50 bg-[#0a0a0a] shadow-[0_0_28px_-8px_#D4AF37]" : "hidden"}>
         <div className="flex items-center justify-between gap-2 px-3 py-2">
           <p className="text-xs font-semibold text-[#D4AF37]">Spotify</p>
