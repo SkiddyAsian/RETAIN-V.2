@@ -165,6 +165,7 @@ import { leaderboard as leaderboardV2,
   saveGoal,
   saveRate,
   syncPayouts,
+  homeProduction,
   productionFor,
   teamProgress,
   agencyHq,
@@ -867,6 +868,13 @@ authed.get("/v2/progress", async (c) => {
 authed.get("/v2/progress/:id", async (c) => {
   if (c.req.param("id") !== c.get("agent").id) await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   return c.json(await progressFor(c.get("sql"), c.get("agent").id, c.req.param("id"), localToday(), new Date().toISOString(), ownerFlag(c)));
+});
+
+authed.get("/v2/home-production", async (c) => {
+  const url = new URL(c.req.url);
+  const scope = url.searchParams.get("scope") === "team" ? "team" : "personal";
+  const period = url.searchParams.get("period") || "month";
+  return c.json(await homeProduction(c.get("sql"), c.get("agent").id, scope, period, localToday(), new Date().toISOString(), ownerFlag(c)));
 });
 
 authed.get("/v2/production", async (c) => {

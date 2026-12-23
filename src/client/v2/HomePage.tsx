@@ -11,6 +11,7 @@ import { cn } from "../lib/cn";
 import { usePrefs } from "./prefs";
 import type { Goal, Home } from "./types";
 import { todayCards, todayClear, todayHeadline } from "../../domain/today";
+import { HomeProduction } from "./HomeProduction";
 import { Bar, Card, Empty, METRIC_LABEL, Pill, Ring, Stat, compact, day, goalValue, money, pct, refreshAll, useApi } from "./ui";
 
 function greeting() {
@@ -171,6 +172,7 @@ data.team ? (
       <EntityHeader name={first} agencyLabel={agent?.brand?.agencyLabel || "Premium Palace"} role={agent?.platformOwner ? "Owner" : isManager ? "Manager" : "Agent"} streak={g.streak.current} level={g.level.level} rank={g.level.rank} />
       <TodayPanel data={data} />
       <StatRow data={data} period={statPeriod} setPeriod={setStatPeriod} />
+      <HomeProduction />
       <div className="grid gap-4 lg:grid-cols-3">
         {order.map((id) => {
           const widget = widgets[id];

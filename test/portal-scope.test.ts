@@ -102,6 +102,10 @@ describe("manager portal API", () => {
 
     const own = await app.request(`${origin}/api/v2/production`, { headers: { Cookie: cookie } }, env);
     expect(own.status).toBe(200);
+    const personalGraph = await app.request(`${origin}/api/v2/home-production?scope=personal&period=month`, { headers: { Cookie: cookie } }, env);
+    expect(personalGraph.status).toBe(200);
+    const teamGraph = await app.request(`${origin}/api/v2/home-production?scope=team&period=month`, { headers: { Cookie: cookie } }, env);
+    expect(teamGraph.status).toBe(403);
     const home = await app.request(`${origin}/api/v2/home`, { headers: { Cookie: cookie } }, env);
     expect(home.status).toBe(200);
     expect(((await home.json()) as { team: unknown }).team).toBeNull();
@@ -114,5 +118,8 @@ describe("manager portal API", () => {
     const managerCookie = (managerLogin.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
     const team = await app.request(`${origin}/api/v2/team`, { headers: { Cookie: managerCookie } }, env);
     expect(team.status).toBe(200);
+    const managerGraph = await app.request(`${origin}/api/v2/home-production?scope=team&period=month`, { headers: { Cookie: managerCookie } }, env);
+    expect(managerGraph.status).toBe(200);
+    expect(((await managerGraph.json()) as { scope: string }).scope).toBe("team");
   });
 });

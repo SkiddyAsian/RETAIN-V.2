@@ -88,6 +88,7 @@ export type Prefs = {
   productionPeriod: ProductionPeriod;
   animations: boolean;
   portal: "hub" | "loa";
+  homeProductionScope: "personal" | "team";
 };
 
 export function defaultPrefs(): Prefs {
@@ -101,6 +102,7 @@ export function defaultPrefs(): Prefs {
     productionPeriod: "month",
     animations: true,
     portal: "hub",
+    homeProductionScope: "personal",
   };
 }
 
@@ -245,6 +247,7 @@ export function sanitizePrefs(input: unknown): Prefs {
     productionPeriod: (PRODUCTION_PERIODS as readonly unknown[]).includes(raw.productionPeriod) ? (raw.productionPeriod as ProductionPeriod) : base.productionPeriod,
     animations: typeof raw.animations === "boolean" ? raw.animations : base.animations,
     portal: raw.portal === "loa" ? "loa" : "hub",
+    homeProductionScope: raw.homeProductionScope === "team" ? "team" : "personal",
   };
 }
 
