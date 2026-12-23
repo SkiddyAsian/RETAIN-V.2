@@ -66,7 +66,8 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
       items: [
         { to: "/customize", label: "Customize", icon: SlidersHorizontal, hint: "Theme, accent, widgets, custom fields" },
         { to: "/account", label: "My Account", icon: Settings },
-        ...(canManage ? [{ to: "/branding", label: "Branding", icon: Palette }, { to: "/settings", label: "Settings", icon: Settings }] : []),
+        { to: "/settings", label: "Settings", icon: Settings },
+        ...(canManage ? [{ to: "/branding", label: "Branding", icon: Palette }] : []),
       ],
     },
     {

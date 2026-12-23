@@ -89,6 +89,8 @@ export type Prefs = {
   animations: boolean;
   portal: "hub" | "loa";
   homeProductionScope: "personal" | "team";
+  spotifyUrl: string;
+  spotifyPlayer: boolean;
 };
 
 export function defaultPrefs(): Prefs {
@@ -103,6 +105,8 @@ export function defaultPrefs(): Prefs {
     animations: true,
     portal: "hub",
     homeProductionScope: "personal",
+    spotifyUrl: "",
+    spotifyPlayer: true,
   };
 }
 
@@ -248,6 +252,8 @@ export function sanitizePrefs(input: unknown): Prefs {
     animations: typeof raw.animations === "boolean" ? raw.animations : base.animations,
     portal: raw.portal === "loa" ? "loa" : "hub",
     homeProductionScope: raw.homeProductionScope === "team" ? "team" : "personal",
+    spotifyUrl: typeof raw.spotifyUrl === "string" ? raw.spotifyUrl.slice(0, 300) : "",
+    spotifyPlayer: typeof raw.spotifyPlayer === "boolean" ? raw.spotifyPlayer : base.spotifyPlayer,
   };
 }
 

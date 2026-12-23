@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../auth";
+import { usePrefs } from "../v2/prefs";
 import { Notice } from "../components/Shell";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -10,6 +11,7 @@ import type { Agent } from "../types";
 
 export function SettingsPage() {
   const { agent, config, setAgent } = useAuth();
+  const { prefs, update } = usePrefs();
   const [name, setName] = useState(agent?.name ?? "");
   const [phone, setPhone] = useState(agent?.phone ?? "");
   const [agencyName, setAgencyName] = useState(agent?.agencyName ?? "");
@@ -65,6 +67,10 @@ export function SettingsPage() {
       ) : agent?.teamRole === "agent" ? (
         <p className="text-sm text-muted">You are on {agent.brand.agencyLabel}. A manager sets the branding. Your book stays private.</p>
       ) : null}
+      <label className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm text-ink">
+        <span>Show the Spotify player</span>
+        <input type="checkbox" checked={prefs.spotifyPlayer} onChange={(event) => update({ spotifyPlayer: event.target.checked })} />
+      </label>
       {error ? <Notice>{error}</Notice> : null}
       {info ? <Notice tone="ok">{info}</Notice> : null}
       <form
