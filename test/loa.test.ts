@@ -62,5 +62,7 @@ describe("LOA portal math and access", () => {
     expect(portal.commissions[0]?.agentRate).toBe(thriveRate({ division: "loa", level: "40" }, "Aetna", "ACC Final Expense Level Benefit")?.percent);
     expect(sanitizePrefs({ portal: "loa" }).portal).toBe("loa");
     expect(sanitizePrefs({}).portal).toBe("hub");
+    expect(sanitizePrefs({ homeProductionScope: "team" }).homeProductionScope).toBe("team");
+    expect(sanitizePrefs({}).homeProductionScope).toBe("personal");
   });
 });

@@ -20,6 +20,7 @@ import { dailySeries, isProductionPeriod, lastDayOfMonth, summarizeProduction, t
 import { chargebackImpact, customValuesFor, listCustomFields, listRetention } from "./v3";
 import { addDays, premiumOf } from "../domain/values";
 import { descendantTeamIds, downline } from "./agency";
+import { requireManagerPortal } from "./loa";
 import { MOOD_WORDS, daysInMonthOf, helpReason, heroSentence, moodOf, moodRank, todayList, topDog } from "../domain/agencyHq";
 import { retentionSummary } from "../domain/retention";
 import { HttpError } from "./repo";
@@ -939,6 +940,53 @@ export async function productionFor(
       streak: snap.game.streak.current,
       bestStreak: snap.game.streak.best,
     },
+  };
+}
+
+/** Home running Total AP. Personal matches the Production page. Team uses the same downline as Agency HQ. */
+export async function homeProduction(sql: Sql, actorId: string, scope: string, period: string, today: string, now: string, platformOwner: boolean) {
+  if (!isProductionPeriod(period)) throw new HttpError("Pick this month, year to date, or all time.", 400);
+  if (scope === "team") {
+    await requireManagerPortal(sql, actorId, platformOwner);
+    const people = await downline(sql, actorId);
+    const rows = await dealsFor(sql, people.map((person) => person.id));
+    const deals = rows.filter((deal) => deal.pipeline_status).map((deal) => ({
+      id: deal.id,
+      clientName: deal.client_name,
+      carrier: deal.carrier,
+      product: deal.product,
+      policyNumber: deal.policy_number,
+      pipeline: deal.pipeline_status,
+      soldDate: soldDay(deal),
+      annualPremium: deal.annual_premium,
+      monthlyPremium: deal.monthly_premium,
+    }));
+    const summary = summarizeProduction(deals, today, period);
+    return {
+      scope: "team" as const,
+      period,
+      today,
+      label: summary.label,
+      totalAp: summary.totalAp,
+      dealsInPeriod: summary.dealsInPeriod,
+      missingPremium: summary.missingPremium,
+      dailyAll: dailySeries(deals, null, today, today),
+      goal: null as number | null,
+      people: people.length,
+    };
+  }
+  const mine = await productionFor(sql, actorId, actorId, period, today, now, platformOwner);
+  return {
+    scope: "personal" as const,
+    period,
+    today,
+    label: mine.summary.label,
+    totalAp: mine.summary.totalAp,
+    dealsInPeriod: mine.summary.dealsInPeriod,
+    missingPremium: mine.summary.missingPremium,
+    dailyAll: mine.dailyAll,
+    goal: period === "month" ? mine.goals.premiumMonth?.target ?? null : null,
+    people: 1,
   };
 }
 
