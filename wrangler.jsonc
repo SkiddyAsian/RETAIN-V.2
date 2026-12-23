@@ -35,9 +35,9 @@
     "LLM_BASE_URL": "https://api.x.ai",
     "LLM_MODEL": "grok-3-mini",
     "EMAIL_PROVIDER": "none",
-    "SEED_ENABLED": "true",
+    "SEED_ENABLED": "false",
     "OWNER_EMAILS": "thrivelife.nguyen@gmail.com",
-    "SEED_ON_BOOT": "true",
+    "SEED_ON_BOOT": "false",
     "APP_URL": "https://retain-v2.nate-nguyen.workers.dev"
   }
 }

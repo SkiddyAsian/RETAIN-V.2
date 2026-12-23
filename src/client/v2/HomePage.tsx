@@ -86,7 +86,7 @@ export function HomePage() {
   <Card delay={120}>
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-teal" /><h2 className="font-semibold text-ink">Level {g.level.level}</h2></div>
-      <Link to="/arena" className="flex items-center gap-1 text-xs text-teal">Arena <ArrowRight className="h-3 w-3" /></Link>
+      {isManager ? <Link to="/arena" className="flex items-center gap-1 text-xs text-teal">Arena <ArrowRight className="h-3 w-3" /></Link> : null}
     </div>
     <p className="mt-2 font-display text-2xl text-ink">{g.level.rank}</p>
     <Bar className="mt-2" value={g.level.progress} />
