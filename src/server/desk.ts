@@ -316,7 +316,7 @@ export async function tracker(sql: Sql, agentId: string, input: { hero: "annual"
   const comp = Number(agent?.comp_level ?? 0);
   const advancePercent = Number(agent?.advance_percent ?? 75);
   const advanceMonths = Number(agent?.advance_months ?? 9);
-  const goal = Number(agent?.monthly_goal ?? 0);
+  const goal = Math.max(Number(agent?.monthly_goal ?? 0), 30000);
   const deals = await sql.all<DealRow>("SELECT * FROM policies WHERE agent_id = ?", [agentId]);
   const kpis = await sql.all<{ day: string; dials: number; answers: number; presentations: number; appointments: number; lead_spend: number; deposits: number }>(
     "SELECT day, dials, answers, presentations, appointments, lead_spend, deposits FROM daily_kpis WHERE agent_id = ?",
@@ -384,7 +384,7 @@ export async function tracker(sql: Sql, agentId: string, input: { hero: "annual"
 }
 
 export async function setGoal(sql: Sql, agentId: string, monthlyGoal: number, now: string) {
-  if (!Number.isFinite(monthlyGoal) || monthlyGoal < 0) throw new HttpError("Enter a monthly goal of 0 or more.", 400);
+  if (!Number.isFinite(monthlyGoal) || monthlyGoal < 30000) throw new HttpError("Personal monthly premium goal must be at least $30,000.", 400);
   await sql.run("UPDATE agents SET monthly_goal = ?, updated_at = ? WHERE id = ?", [monthlyGoal, now, agentId]);
 }
 

@@ -18,6 +18,7 @@ import { commissionTotals, dealSnapshot, resolveRate, snapshotMap, snapshotNewDe
 import { DEFAULT_ADVANCE_PERCENT, DEFAULT_ISSUE_DAYS, DEFAULT_PAY_LAG_DAYS, payoutState, pickRate, projectCommission, round2, type Projection } from "../domain/payout";
 import { dailySeries, isProductionPeriod, lastDayOfMonth, productionRange, summarizeProduction, type ProductionPeriod } from "../domain/production";
 import { isHatTrick } from "../domain/game";
+import { effectivePersonalPremium, personalPremiumMinimum } from "../domain/goals";
 import { hatTrickDaysByAgent } from "./hatTrick";
 import { chargebackImpact, customValuesFor, listCustomFields, listRetention } from "./v3";
 import { addDays, premiumOf } from "../domain/values";
@@ -547,6 +548,9 @@ export async function saveGoal(
   if (!Number.isFinite(input.target) || input.target < 0) throw new HttpError("Enter a goal of 0 or more.", 400);
   let ownerId = actorId;
   const scope = input.scope === "team" ? "team" : "me";
+  if (scope === "me" && input.metric === "premium" && input.target < personalPremiumMinimum(input.period)) {
+    throw new HttpError(input.period === "week" ? "Personal weekly premium goal must be at least $7,500." : "Personal monthly premium goal must be at least $30,000.", 400);
+  }
   if (scope === "team") {
     const member = await getMembership(sql, actorId);
     if (!member || (member.role !== "manager" && !options.platformOwner)) throw new HttpError("Only a manager can set team goals.", 403);
@@ -604,9 +608,9 @@ async function personSnapshot(sql: Sql, agentId: string, today: string, now: str
   const days = [...map.values()].sort((a, b) => a.day.localeCompare(b.day));
   const goals = await sql.all<GoalRow>("SELECT * FROM goals WHERE owner_id = ? AND scope = 'me'", [agentId]);
   const premiumMonth = goals.find((goal) => goal.metric === "premium" && goal.period === "month");
-  const mine = goals.map((goal) => goalView(goal, days, today));
-  if (!premiumMonth && agent.monthly_goal > 0) {
-    mine.unshift(goalView({ id: "monthly-goal", scope: "me", metric: "premium", period: "month", target: agent.monthly_goal }, days, today));
+  const mine = goals.map((goal) => goalView(goal.metric === "premium" ? { ...goal, target: effectivePersonalPremium(goal.target, goal.period) } : goal, days, today));
+  if (!premiumMonth) {
+    mine.unshift(goalView({ id: "monthly-goal", scope: "me", metric: "premium", period: "month", target: effectivePersonalPremium(agent.monthly_goal, "month") }, days, today));
   }
   const goalHit = mine.some((goal) => goal.metric === "premium" && goal.period === "month" && goal.target > 0 && goal.actual >= goal.target);
   const dealRows = deals.filter((deal) => deal.pipeline_status);
@@ -668,8 +672,8 @@ export async function homeData(sql: Sql, agentId: string, today: string, now: st
         name: person.name,
         premium: round2(totals.premium),
         deals: totals.deals,
-        goal: person.monthly_goal,
-        percent: person.monthly_goal > 0 ? totals.premium / person.monthly_goal : 0,
+        goal: effectivePersonalPremium(person.monthly_goal, "month"),
+        percent: totals.premium / effectivePersonalPremium(person.monthly_goal, "month"),
         streak: streakFor(map, today).current,
         level: 0,
       });
@@ -678,7 +682,7 @@ export async function homeData(sql: Sql, agentId: string, today: string, now: st
     const merged = mergeDays(all);
     const goals = teamGoals.map((goal) => goalView(goal, merged, today));
     if (!goals.some((goal) => goal.metric === "premium" && goal.period === "month")) {
-      const sumGoals = people.reduce((total, person) => total + (person.monthly_goal || 0), 0);
+      const sumGoals = people.reduce((total, person) => total + effectivePersonalPremium(person.monthly_goal, "month"), 0);
       if (sumGoals > 0) goals.unshift(goalView({ id: "team-sum", scope: "team", metric: "premium", period: "month", target: sumGoals }, merged, today));
     }
     roster.sort((a, b) => b.premium - a.premium);
@@ -974,7 +978,7 @@ export async function homeProduction(sql: Sql, actorId: string, scope: string, p
     const teamGoal = member
       ? await sql.get<{ target: number }>("SELECT target FROM goals WHERE owner_id = ? AND scope = 'team' AND metric = 'premium' AND period = 'month'", [member.team_id])
       : null;
-    const summed = people.reduce((total, person) => total + (person.monthly_goal || 0), 0);
+    const summed = people.reduce((total, person) => total + effectivePersonalPremium(person.monthly_goal, "month"), 0);
     const goalTarget = teamGoal && teamGoal.target > 0 ? teamGoal.target : summed;
     const range = productionRange(period, today);
     const hatDays = await hatTrickDaysByAgent(sql, people.map((person) => person.id));
@@ -999,8 +1003,8 @@ export async function homeProduction(sql: Sql, actorId: string, scope: string, p
         deals: personSummary.dealsInPeriod,
         hatTricks: hits,
         chargebacks: impact.monthCount,
-        goal: person.monthly_goal || 0,
-        goalPct: person.monthly_goal > 0 ? summarizeProduction(own, today, "month").totalAp / person.monthly_goal : null,
+        goal: effectivePersonalPremium(person.monthly_goal, "month"),
+        goalPct: summarizeProduction(own, today, "month").totalAp / effectivePersonalPremium(person.monthly_goal, "month"),
       });
     }
     return {

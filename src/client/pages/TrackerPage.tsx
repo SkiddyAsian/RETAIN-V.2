@@ -68,7 +68,8 @@ export function TrackerPage({ onKpi }: { onKpi: (day: string) => void }) {
           void api("/api/goal", { method: "POST", body: JSON.stringify({ monthlyGoal: Number(goal) }) }).then(load);
         }}>
           <label className="text-sm">Set your monthly goal
-            <Input className="mt-1" inputMode="decimal" placeholder={String(data?.goal || 0)} value={goal} onChange={(event) => setGoal(event.target.value)} />
+            <Input className="mt-1" inputMode="decimal" min={30000} placeholder={String(data?.goal || 30000)} value={goal} onChange={(event) => setGoal(event.target.value)} />
+            <span className="mt-1 block text-xs text-muted">Minimum $30,000</span>
           </label>
           <Button type="submit" variant="outline">Save goal</Button>
         </form>

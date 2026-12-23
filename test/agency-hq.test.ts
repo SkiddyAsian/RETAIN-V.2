@@ -107,7 +107,7 @@ describe("Agency HQ data", () => {
     await createTeam(sql, boss.id, "Demo Team", now);
     const team = await sql.get<{ id: string }>("SELECT id FROM teams");
     for (const agent of [ace, bea, cy]) await sql.run("INSERT INTO team_members (team_id, agent_id, role, created_at) VALUES (?, ?, 'agent', ?)", [team?.id, agent.id, now]);
-    for (const agent of [boss, ace, bea, cy]) await saveGoal(sql, agent.id, { scope: "me", metric: "premium", period: "month", target: 10000 }, now);
+    for (const agent of [boss, ace, bea, cy]) await saveGoal(sql, agent.id, { scope: "me", metric: "premium", period: "month", target: 30000 }, now);
     await submitDeal(sql, boss.id, dealOn("2026-12-03", 2700, "Boss One"), now);
     await submitDeal(sql, ace.id, dealOn("2026-12-10", 4000, "Ace One"), now);
     await submitDeal(sql, ace.id, dealOn("2026-12-15", 3000, "Ace Two"), now);
@@ -116,13 +116,13 @@ describe("Agency HQ data", () => {
 
     const hq = await agencyHq(sql, boss.id, today, now);
     expect(hq.me.firstName).toBe("Morgan");
-    expect(hq.me.percent).toBeCloseTo(0.27, 2);
-    expect(hq.me.sentence).toMatch(/^You're 27% of the way to your goal\. 3 more deals gets you there\./);
+    expect(hq.me.percent).toBeCloseTo(0.09, 2);
+    expect(hq.me.sentence).toMatch(/^You're 9% of the way to your goal\./);
     expect(hq.me.moodWord).toBe("Needs help");
 
     expect(hq.people.map((row) => row.name)).toEqual(["Ace Agent", "Bea Agent", "Cy Agent"]);
-    expect(hq.people.map((row) => row.mood)).toEqual(["fire", "help", "new"]);
-    expect(hq.people[0]).toMatchObject({ premium: 7000, monthDeals: 2, weekDeals: 2, moodWord: "On fire" });
+    expect(hq.people.map((row) => row.mood)).toEqual(["keep", "help", "new"]);
+    expect(hq.people[0]).toMatchObject({ premium: 7000, monthDeals: 2, weekDeals: 2 });
     expect(hq.top).toMatchObject({ name: "Ace Agent", premium: 7000 });
     expect(hq.needHelp.map((row) => row.name)).toEqual(["Bea Agent"]);
     expect(hq.needHelp[0].reason).toBe("No deals in the last 7 days.");

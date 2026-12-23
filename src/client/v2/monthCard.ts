@@ -427,7 +427,7 @@ function trading(ctx: Ctx, I: MonthCardInput, H: number, oy: number) {
   ctx.fill();
   text(ctx, I.agentName.toUpperCase(), cx + cw / 2, py + ph + 92, { font: `700 56px ${O}`, color: "#0d0a05", align: "center", ls: 3, max: cw - 120 });
   // stat rows
-  const rows: [string, string, number][] = [["DEALS SUBMITTED", s.deals, Math.min(1, I.deals / 20)], ["TOTAL SUBMITTED AP", s.ap, I.goalPct != null ? Math.min(1, I.goalPct) : Math.min(1, I.totalAp / 20000)], ["BEST DAY", `${s.best}  ${I.bestDay ? shortDay(I.bestDay.day) : ""}`, I.totalAp ? Math.min(1, (I.bestDay?.premium ?? 0) / I.totalAp) : 0], ["STREAK", `${I.streak} DAYS`, Math.min(1, I.streak / 14)]];
+  const rows: [string, string, number][] = [["DEALS SUBMITTED", s.deals, Math.min(1, I.deals / 20)], ["TOTAL SUBMITTED AP", s.ap, I.goalPct != null ? Math.min(1, I.goalPct) : Math.min(1, I.totalAp / 30000)], ["BEST DAY", `${s.best}  ${I.bestDay ? shortDay(I.bestDay.day) : ""}`, I.totalAp ? Math.min(1, (I.bestDay?.premium ?? 0) / I.totalAp) : 0], ["STREAK", `${I.streak} DAYS`, Math.min(1, I.streak / 14)]];
   rows.forEach(([label, value, frac], i) => {
     const y = py + ph + 190 + i * 74;
     text(ctx, label, cx + 56, y, { font: `500 22px ${O}`, color: "#c2b48a", ls: 3 });

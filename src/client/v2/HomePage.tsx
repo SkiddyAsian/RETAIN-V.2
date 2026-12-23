@@ -466,7 +466,10 @@ function GoalEditor({ scope, goals, onClose }: { scope: null | "me" | "team"; go
           {EDITABLE.map((item) => (
             <label key={key(item.metric, item.period)} className="flex items-center justify-between gap-3 rounded-xl border border-line p-2 pl-3 text-sm">
               <span>{METRIC_LABEL[item.metric]} per {item.period}</span>
-              <Input className="h-9 w-32 text-right" inputMode="decimal" value={current(item.metric, item.period)} onChange={(event) => setValues({ ...values, [key(item.metric, item.period)]: event.target.value })} placeholder="0" />
+              <span className="flex flex-col items-end gap-1">
+                <Input className="h-9 w-32 text-right" inputMode="decimal" min={item.metric === "premium" ? (item.period === "week" ? 7500 : 30000) : undefined} value={current(item.metric, item.period)} onChange={(event) => setValues({ ...values, [key(item.metric, item.period)]: event.target.value })} placeholder="0" />
+                {item.metric === "premium" && scope !== "team" ? <span className="text-[11px] text-muted">{item.period === "week" ? "Minimum $7,500" : "Minimum $30,000"}</span> : null}
+              </span>
             </label>
           ))}
         </div>
