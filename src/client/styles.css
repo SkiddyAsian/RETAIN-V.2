@@ -108,6 +108,12 @@ html[data-theme="ocean"] body {
 .v2-pop { animation: v2-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .v2-glow { animation: v2-glow 2.4s ease-in-out infinite; }
 .v2-flame { animation: v2-flame 1.2s ease-in-out infinite; display: inline-block; }
+#spotify-dock { height: 3rem; }
+html[data-spotify="open"] #spotify-dock { height: 7.75rem; }
+#spotify-mobile-dock { display: none; height: 0; }
+@media (max-width: 767px) {
+  html[data-spotify="open"] #spotify-mobile-dock { display: block; height: 7.75rem; margin: 0.5rem 0.75rem 0; width: calc(100% - 1.5rem); }
+}
 .v2-gold-text {
   background: linear-gradient(90deg, var(--g1, #b8962e) 0%, var(--g4, #f5e6a8) 25%, var(--g2, #d4af37) 50%, var(--g4, #f5e6a8) 75%, var(--g1, #b8962e) 100%);
   background-size: 200% 100%;
