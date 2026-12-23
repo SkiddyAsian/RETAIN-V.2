@@ -16,6 +16,7 @@ import { NAV_META, moreGroups, type NavItem } from "./nav";
 import { usePrefs } from "./prefs";
 import { ThemePopover } from "./ThemeQuick";
 import { CarriersMenu } from "./CarriersMenu";
+import { SpotifyPlayer } from "./SpotifyPlayer";
 
 export function Shell2() {
   const { agent, va, loading } = useAuth();
@@ -198,6 +199,7 @@ export function Shell2() {
         </div>
       </nav>
 
+      <SpotifyPlayer />
       <SubmitDealSheet open={dealOpen} onOpenChange={setDealOpen} />
       <QuickLogSheet open={logOpen} onOpenChange={setLogOpen} start={todayKpi} />
       <KpiModal open={kpiOpen} onOpenChange={setKpiOpen} day={kpiDay} onSaved={() => window.dispatchEvent(new Event("retain:refresh"))} />
