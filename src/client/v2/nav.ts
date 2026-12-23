@@ -34,7 +34,7 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
         { to: "/book", label: "Book of business", icon: Library, hint: "Search, edit, and mark issue paid" },
         ...(canManage ? [{ to: "/leaderboard", label: "Leaderboard", icon: Trophy, hint: "Rank, podium, individual or team" }] : []),
         { to: "/tracker", label: "Tracker", icon: ClipboardList, hint: "Activity, expenses, and profit" },
-        ...(canManage ? [{ to: "/agency", label: "Agency HQ", icon: Crown, hint: "Your month and your team, in plain words" }] : []),
+        ...(canManage ? [{ to: "/agency", label: "Agency HQ", icon: Crown, hint: "Your month and your team, in plain words" }, { to: "/team", label: "Team", icon: Users, hint: "Hierarchy, pipeline board, and recruits" }] : []),
       ],
     },
     {

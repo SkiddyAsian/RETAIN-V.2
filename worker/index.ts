@@ -138,7 +138,6 @@ import {
   clearTeamLogo,
   createInvite,
   createTeam,
-  getMembership,
   joinTeam,
   logoForSlug,
   manifestFor,
@@ -191,7 +190,7 @@ function boot(env: Env): Promise<void> {
     bootPromise = (async () => {
       await ensureSchema(env);
       const config = readConfig(env);
-      if (config.seedOnBoot) await seedDemo(fromD1(env.DB));
+      if (config.seedEnabled && config.seedOnBoot) await seedDemo(fromD1(env.DB));
       await freezeLegacyDeals(fromD1(env.DB), new Date().toISOString());
     })().catch((error) => {
       bootPromise = null;
@@ -855,7 +854,10 @@ authed.post("/v2/goals", async (c) => {
   }, new Date().toISOString(), { platformOwner: ownerFlag(c) }));
 });
 
-authed.get("/v2/arena", async (c) => c.json(await arena(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString())));
+authed.get("/v2/arena", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
+  return c.json(await arena(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString()));
+});
 
 authed.get("/v2/progress", async (c) => {
   const agent = c.get("agent");
@@ -1085,9 +1087,8 @@ authed.get("/pipeline", async (c) => {
   const url = new URL(c.req.url);
   const config = readConfig(c.env, c.req.url);
   const agent = c.get("agent");
-  const member = await getMembership(c.get("sql"), agent.id);
   const platform = isPlatformOwner(agent.email, config);
-  const manager = member?.role === "manager" || platform;
+  const manager = await canUseLoaPortal(c.get("sql"), agent.id, platform);
   if (url.searchParams.get("view") === "building") {
     return c.json(await pipelineDesk(c.get("sql"), agent.id, manager, platform));
   }
@@ -1148,6 +1149,7 @@ authed.get("/team/pipeline", async (c) => {
 });
 
 authed.post("/team/pipeline", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const body = await readJson(c);
   const config = readConfig(c.env, c.req.url);
   const agent = c.get("agent");
@@ -1164,6 +1166,7 @@ authed.post("/team/pipeline", async (c) => {
 });
 
 authed.patch("/team/pipeline/:id", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const body = await readJson(c);
   const config = readConfig(c.env, c.req.url);
   const agent = c.get("agent");
@@ -1181,6 +1184,7 @@ authed.patch("/team/pipeline/:id", async (c) => {
 });
 
 authed.post("/pipeline/recruits", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const body = await readJson(c);
   const id = await saveOwnRecruit(c.get("sql"), c.get("agent").id, {
     name: String(body.name ?? ""),
@@ -1195,9 +1199,13 @@ authed.post("/pipeline/recruits", async (c) => {
   return c.json({ id }, 201);
 });
 
-authed.get("/agency/recruits", async (c) => c.json({ recruits: await listRecruits(c.get("sql"), c.get("agent").id) }));
+authed.get("/agency/recruits", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
+  return c.json({ recruits: await listRecruits(c.get("sql"), c.get("agent").id) });
+});
 
 authed.post("/agency/recruits", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const body = await readJson(c);
   const id = await saveRecruit(c.get("sql"), c.get("agent").id, {
     name: String(body.name ?? ""),
@@ -1979,12 +1987,14 @@ authed.post("/admin/promote/:agentId", async (c) => {
 authed.get("/team", async (c) => c.json(await teamOverview(c.get("sql"), c.get("agent").id)));
 
 authed.post("/team", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const body = await readJson(c);
   const overview = await createTeam(c.get("sql"), c.get("agent").id, String(body.name ?? ""), new Date().toISOString());
   return c.json(overview, 201);
 });
 
 authed.patch("/team/brand", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const body = await readJson(c);
   const extras = await presentationExtras(c.get("sql"), c.get("agent").id);
   const teamId = typeof body.teamId === "string" && body.teamId ? body.teamId : extras.teamId;
@@ -1993,6 +2003,7 @@ authed.patch("/team/brand", async (c) => {
 });
 
 authed.post("/team/logo", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const body = await readJson(c);
   const extras = await presentationExtras(c.get("sql"), c.get("agent").id);
   const teamId = typeof body.teamId === "string" && body.teamId ? body.teamId : extras.teamId;
@@ -2007,12 +2018,14 @@ authed.post("/team/logo", async (c) => {
 });
 
 authed.delete("/team/logo", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const extras = await presentationExtras(c.get("sql"), c.get("agent").id);
   if (!extras.teamId) throw new HttpError("Create a team first.", 400);
   return c.json(await clearTeamLogo(c.get("sql"), c.get("agent").id, extras.teamId, new Date().toISOString()));
 });
 
 authed.post("/team/invites", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   return c.json(await createInvite(c.get("sql"), c.get("agent").id, new Date().toISOString()), 201);
 });
 
@@ -2022,6 +2035,7 @@ authed.post("/team/join", async (c) => {
 });
 
 authed.delete("/team/members/:agentId", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   return c.json(await removeMember(c.get("sql"), c.get("agent").id, c.req.param("agentId")));
 });
 

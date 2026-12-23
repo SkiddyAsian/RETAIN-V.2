@@ -69,8 +69,8 @@ export function Shell2() {
   if (!canManage && location.pathname.startsWith("/loa")) return <Navigate to="/" replace />;
   const role = agent.platformOwner ? "Owner" : agent.teamRole === "manager" ? "Manager" : "Agent";
   const hidden = new Set<NavId>(prefs.nav.hidden);
-  const allowed = (id: NavId) => (id !== "team" && id !== "agency" && id !== "leaderboard") || canManage;
-  if (!canManage && ["/agency", "/team", "/leaderboard", "/hq", "/loa"].some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))) return <Navigate to="/" replace />;
+  const allowed = (id: NavId) => (id !== "team" && id !== "agency" && id !== "leaderboard" && id !== "arena") || canManage;
+  if (!canManage && ["/agency", "/team", "/leaderboard", "/hq", "/loa", "/arena", "/branding"].some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))) return <Navigate to="/" replace />;
   if (!canManage && (location.pathname.startsWith("/production/") || location.pathname.startsWith("/progress/"))) return <Navigate to="/" replace />;
   const ordered = prefs.nav.order.filter((id) => allowed(id) && !hidden.has(id));
   const groups = NAV_GROUPS.map((group) => ({ label: group.label.replace(" and ", " & "), ids: ordered.filter((id) => group.ids.includes(id)) })).filter((group) => group.ids.length);

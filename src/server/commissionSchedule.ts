@@ -35,7 +35,7 @@ export async function commissionSchedule(sql: Sql, agentId: string) {
       division: row.division,
       carrier: row.carrier,
       mark: row.mark,
-      product: row.product,
+      product: row.product.replaceAll(" — ", " - ").replaceAll("—", "-"),
       main: Boolean(row.is_main),
       rates: byProduct.get(row.id) ?? [],
     })),

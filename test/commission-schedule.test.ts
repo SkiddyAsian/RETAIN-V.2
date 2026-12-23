@@ -29,5 +29,8 @@ describe("commission schedule", () => {
     const express = brokerage.find((row) => row.carrier === "Transamerica" && row.product === "Express Select");
     expect(scheduleRate(express?.rates ?? [], "80")).toBe(70);
     expect(schedule.advances.Transamerica?.months).toBe(9);
+    expect(schedule.products.some((row) => row.product.includes("—"))).toBe(false);
+    const cica = brokerage.find((row) => row.carrier === "CICA Life" && row.product === "Final Expense - Standard");
+    expect(cica).toBeTruthy();
   });
 });

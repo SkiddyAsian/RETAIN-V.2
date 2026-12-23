@@ -109,5 +109,16 @@ describe("schema", () => {
     expect(seed).toContain("ON CONFLICT(id) DO UPDATE");
     expect(seed).not.toContain("INSERT INTO carrier_products");
     expect(seed).not.toContain("UPDATE carrier_products");
+    expect(seed).not.toContain("—");
+    const fix = readFileSync(new URL("../seeds/0025_schedule_dash_fix.sql", import.meta.url), "utf8");
+    expect(fix).toContain("UPDATE commission_schedule_products");
+    expect(fix).toContain("instr(product, '—')");
+  });
+
+  it("turns demo seeding off in the deployed worker config", () => {
+    const file = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
+    expect(file).toContain('"SEED_ENABLED": "false"');
+    expect(file).toContain('"SEED_ON_BOOT": "false"');
+    expect(file).toContain('"BILLING_MODE": "preview"');
   });
 });

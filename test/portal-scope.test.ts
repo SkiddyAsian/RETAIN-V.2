@@ -91,10 +91,14 @@ describe("manager portal API", () => {
     const body = await me.json() as { agent: { managerPortal?: boolean } };
     expect(body.agent.managerPortal).toBe(false);
 
-    for (const path of ["/api/v2/agency-hq", "/api/v2/team", "/api/v2/leaderboard", "/api/leaderboard", "/api/agency/summary", "/api/team/hierarchy", "/api/v2/loa", "/api/pipeline?view=downline", "/api/v2/production/mgr"]) {
+    for (const path of ["/api/v2/agency-hq", "/api/v2/team", "/api/v2/leaderboard", "/api/leaderboard", "/api/agency/summary", "/api/agency/eod", "/api/agency/policies", "/api/agency/recruits", "/api/team/hierarchy", "/api/team/pipeline", "/api/v2/loa", "/api/v2/arena", "/api/pipeline?view=downline", "/api/v2/production/mgr", "/api/v2/progress/mgr"]) {
       const response = await app.request(`${origin}${path}`, { headers: { Cookie: cookie } }, env);
       expect(response.status, path).toBe(403);
     }
+    const invite = await app.request(`${origin}/api/team/invites`, { method: "POST", headers: { Cookie: cookie, Origin: origin } }, env);
+    expect(invite.status).toBe(403);
+    const recruit = await app.request(`${origin}/api/pipeline/recruits`, { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ name: "Nope" }) }, env);
+    expect(recruit.status).toBe(403);
 
     const own = await app.request(`${origin}/api/v2/production`, { headers: { Cookie: cookie } }, env);
     expect(own.status).toBe(200);

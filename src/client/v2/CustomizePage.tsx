@@ -28,7 +28,7 @@ function move<T>(list: T[], index: number, delta: number): T[] {
 export function CustomizePage() {
   const { prefs, update } = usePrefs();
   const { agent } = useAuth();
-  const canManage = Boolean(agent?.teamRole === "manager" || agent?.platformOwner);
+  const canManage = Boolean(agent?.managerPortal || agent?.teamRole === "manager" || agent?.platformOwner);
   const [custom, setCustom] = useState(prefs.accent ?? "#d4af37");
   const [notice, setNotice] = useState("");
   const [dragWidget, setDragWidget] = useState<WidgetId | null>(null);

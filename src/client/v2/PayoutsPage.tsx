@@ -135,7 +135,7 @@ function PayoutList({ items, onOpen }: { items: PayoutItem[]; onOpen: (id: strin
         <li key={item.id} className="group flex items-center justify-between gap-2 py-2.5" data-testid="payout-row">
           <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onOpen(item.id)}>
             <p className="truncate text-sm text-ink">{item.clientName}</p>
-            <p className="text-[11px] text-muted">{item.carrier} · {item.kind === "advance" ? "Advance" : `Backend ${item.installment}/3`} · {day(item.expectedDate)}</p>
+            <p className="text-[11px] text-muted">{item.carrier} · {item.kind === "advance" ? "Advance" : `Back ends ${item.installment}/3`} · {day(item.expectedDate)}</p>
           </button>
           <div className="flex shrink-0 items-center gap-2" onClick={(event) => event.stopPropagation()}>
             <div className="text-right">
@@ -207,7 +207,7 @@ function RatesPanel() {
     <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">
       <Card>
         <h2 className="flex items-center gap-2 font-semibold text-ink"><Percent className="h-4 w-4 text-teal" /> How your pay is figured</h2>
-        <p className="mt-2 rounded-xl bg-paper/50 p-3 font-mono text-xs text-ink">AP x Thrive board rate at your comp level = commission. Each carrier pays on its advance term (9-month advance is the Thrive standard: 75% up front, months 10 to 12 as earned). Set a carrier to 12-month, 6-month, or as-earned under Carriers.</p>
+        <p className="mt-2 rounded-xl bg-paper/50 p-3 font-mono text-xs text-ink">AP x Thrive board rate at your comp level = commission. Each carrier pays on its advance term (9-month advance is the Thrive standard: 75% up front, back ends paid months 10 to 12). Set a carrier to 12-month, 6-month, or as-earned under Carriers.</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Stat label="Comp level" value={comp.comp?.label ?? "..."} hint="change it in Customize or the Carriers menu" />
           <Stat label="Advance" value={`${home.data?.agent.advancePercent ?? 75}%`} hint="default for carriers you have not set" />

@@ -76,9 +76,9 @@ export function TrackerPage({ onKpi }: { onKpi: (day: string) => void }) {
       </section>
       <section className="rounded-2xl border border-line bg-card p-5">
         <h2 className="font-display text-2xl">Pipeline value</h2>
-        <p className="mt-1 text-sm text-muted">Commission written and not yet received. Advance is {data?.advancePercent ?? 75}% paid at issue over {data?.advanceMonths ?? 9} months. Backend is the rest. Your comp level is {data?.compLevel ?? 0}%.</p>
+        <p className="mt-1 text-sm text-muted">Commission written and not yet received. Advance is {data?.advancePercent ?? 75}% paid at issue over {data?.advanceMonths ?? 9} months. Back ends are the rest. Your comp level is {data?.compLevel ?? 0}%.</p>
         <Bar label="Advance" value={data?.pipeline.advance || 0} total={data?.pipeline.total || 1} />
-        <Bar label="Backend" value={data?.pipeline.backend || 0} total={data?.pipeline.total || 1} />
+        <Bar label="Back ends" value={data?.pipeline.backend || 0} total={data?.pipeline.total || 1} />
       </section>
       <section>
         <h2 className="font-display text-2xl">Activity</h2>
