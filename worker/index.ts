@@ -76,6 +76,7 @@ import { addContact, addTask, crmBoard, leaderboard, licenseTable, listDirectory
 import { AGENCY_SQL, ASSISTANT_SQL, CARRIERS_SQL, CHARGEBACK_LINK_SQL, COMP_SQL, DOCUMENTS_SQL, EMAIL_VERIFY_SQL, MIGRATION_SQL, OWNER_INVITES_SQL, PAYOUT_DESK_SQL, PIPELINE_SQL, PLATFORM_SQL, QUERY_INDEX_SQL, RECRUIT_BOARD_SQL, SIGN_IN_SQL, TEAMS_SQL, V2_SQL, V3_SQL, VA_SQL, WORKSPACE_SQL, COMMISSION_SCHEDULE_SQL } from "../src/server/schema";
 import { COMMISSION_SCHEDULE_SEED } from "../src/server/commissionScheduleSeed";
 import { commissionSchedule } from "../src/server/commissionSchedule";
+import { hatTrickBoard } from "../src/server/hatTrick";
 import {
   consumeEmailVerification,
   emailVerificationActive,
@@ -868,6 +869,14 @@ authed.get("/v2/progress", async (c) => {
 authed.get("/v2/progress/:id", async (c) => {
   if (c.req.param("id") !== c.get("agent").id) await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   return c.json(await progressFor(c.get("sql"), c.get("agent").id, c.req.param("id"), localToday(), new Date().toISOString(), ownerFlag(c)));
+});
+
+authed.get("/v2/hat-tricks", async (c) => {
+  const url = new URL(c.req.url);
+  const agent = c.get("agent");
+  const target = url.searchParams.get("agentId") || agent.id;
+  const scope = url.searchParams.get("scope") === "team" ? "team" : "personal";
+  return c.json(await hatTrickBoard(c.get("sql"), agent.id, target, scope, url.searchParams.get("month") || "", localToday(), ownerFlag(c)));
 });
 
 authed.get("/v2/home-production", async (c) => {
