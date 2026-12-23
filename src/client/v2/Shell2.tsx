@@ -97,7 +97,7 @@ export function Shell2() {
   );
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[208px_1fr]">
+    <div className="v2-shell min-h-screen md:grid">
       <aside className="v2-aside hidden flex-col text-ink md:sticky md:top-0 md:flex md:h-screen md:overflow-hidden">
         <Link to="/" className="flex items-center gap-2.5 px-3.5 pb-3 pt-[18px]">
           {logoBox}

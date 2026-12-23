@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router";
-import { Music } from "lucide-react";
+import { ChevronDown, Music } from "lucide-react";
 import { spotifyEmbed } from "../../domain/spotify";
 import { usePrefs } from "./prefs";
 
@@ -145,11 +145,13 @@ export function SpotifyPlayer() {
     <>
       <div ref={playerRef} className={playerClass} style={playerStyle} data-testid="spotify-player">
         {miniOpen ? (
-          <div className="flex items-center justify-between gap-2 px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
             <p className="text-xs font-semibold text-[#D4AF37]">Spotify</p>
-            <div className="flex gap-2">
+            <div className="flex items-center gap-2">
               <button type="button" className="text-[11px] text-muted hover:text-ink" onClick={() => { setEditing(true); setDraft(prefs.spotifyUrl); }}>Change</button>
-              <button type="button" className="text-[11px] text-muted hover:text-ink" onClick={() => setOpen(false)}>Collapse</button>
+              <button type="button" className="grid h-7 w-7 place-items-center rounded-md text-muted hover:text-ink" aria-label="Collapse Spotify player" data-testid="spotify-collapse" onClick={() => setOpen(false)}>
+                <ChevronDown className="h-4 w-4" />
+              </button>
             </div>
           </div>
         ) : null}
@@ -160,7 +162,7 @@ export function SpotifyPlayer() {
             <button type="submit" className="rounded-full bg-[#D4AF37] px-3 py-1 text-xs font-semibold text-[#0a0a0a]">Save link</button>
           </form>
         ) : null}
-        {embed ? <iframe title="Spotify player" src={embed.embedUrl} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" className={onMusic ? "block h-full w-full border-0" : "block h-20 w-full border-0"} /> : null}
+        {embed ? <iframe title="Spotify player" src={embed.embedUrl} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" className={onMusic ? "block h-full w-full border-0" : "block h-[152px] w-full min-w-[232px] border-0"} /> : null}
       </div>
       {launch && desktop && dockNode ? createPortal(launch, dockNode) : launch && !desktop && mobileLaunch ? createPortal(launch, mobileLaunch) : launch}
     </>
