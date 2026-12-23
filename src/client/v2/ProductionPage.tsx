@@ -218,21 +218,13 @@ export function ProductionPage() {
 
   return (
     <div className="space-y-5" data-testid="production-page">
-      {party ? (
-        <>
-          <Confetti pieces={110} />
-          <div className="v2-pop fixed left-1/2 top-24 z-[90] -translate-x-1/2 rounded-full border border-[var(--g2)] bg-[var(--color-card)] px-5 py-2.5 text-sm font-semibold text-teal shadow-[0_0_40px_-6px_var(--g2)]" role="status" data-testid="celebration-banner">
-            <Sparkles className="mr-2 inline h-4 w-4" />{party}
-          </div>
-        </>
-      ) : null}
+      {party ? <Confetti pieces={110} /> : null}
 
-      <header className="v2-rise flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="v2-eyebrow text-[11px] font-semibold uppercase tracking-[0.2em] text-teal">{teamData ? "Team production" : "Personal production"}</p>
-          <h1 className="mt-1 font-display text-3xl leading-tight text-ink sm:text-4xl">
-            {teamData ? <span className="v2-gold-text">Team production</span> : data.you ? <>Your <span className="v2-gold-text">production</span></> : <span className="v2-gold-text">production</span>}
-            {data.you || teamData ? null : <span className="block font-sans text-xl font-medium text-muted">{data.agent.name}</span>}
+      <header className="v2-rise flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="v2-eyebrow text-[11px] font-semibold uppercase tracking-[0.2em] text-teal" data-testid="production-eyebrow">{teamData ? "Team production" : "Personal production"}</p>
+          <h1 className="mt-1 font-display text-3xl leading-snug text-ink sm:text-4xl">
+            {teamData ? <span className="v2-gold-text">Team production</span> : data.you ? <>Your <span className="v2-gold-text">production</span></> : <span className="v2-gold-text">{data.agent.name}</span>}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -254,6 +246,14 @@ export function ProductionPage() {
         />
         </div>
       </header>
+
+      {party ? (
+        <div className="v2-pop flex justify-start" role="status" data-testid="celebration-banner">
+          <p className="rounded-full border border-[var(--g2)] bg-[var(--color-card)] px-5 py-2.5 text-sm font-semibold text-teal shadow-[0_0_40px_-6px_var(--g2)]">
+            <Sparkles className="mr-2 inline h-4 w-4" />{party}
+          </p>
+        </div>
+      ) : null}
 
       {/* Hero */}
       <section className="v2-glowborder v2-sweep relative overflow-hidden border border-transparent bg-[var(--color-card)] p-5 sm:p-8" data-testid="production-hero" style={{ borderRadius: "var(--card-radius)" }}>

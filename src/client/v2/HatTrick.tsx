@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { Flame } from "lucide-react";
 import { useAuth } from "../auth";
@@ -30,19 +31,59 @@ const PERIODS = [
 export function HatTrickChip({ scope = "personal" }: { scope?: "personal" | "team" }) {
   const { data } = useApi<Board>(`/api/v2/hat-tricks?scope=${scope}`);
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    const place = () => {
+      const chip = buttonRef.current?.getBoundingClientRect();
+      if (!chip) return;
+      const width = popRef.current?.offsetWidth || 208;
+      const height = popRef.current?.offsetHeight || 180;
+      const gap = 8;
+      const roomRight = window.innerWidth - chip.right - gap;
+      let left = chip.right + gap;
+      let top = chip.top;
+      if (roomRight < width) {
+        left = Math.max(gap, Math.min(chip.left, window.innerWidth - width - gap));
+        top = chip.bottom + gap;
+      }
+      if (top + height > window.innerHeight - gap) top = Math.max(gap, Math.min(chip.bottom + gap, window.innerHeight - height - gap));
+      setPos({ top, left });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, data]);
+
   if (!data) return null;
   return (
     <span className="relative inline-flex">
-      <button type="button" className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/60 bg-[#D4AF37]/15 px-2 py-0.5 text-[11px] font-semibold text-[#D4AF37]" data-testid="hat-trick-chip" onClick={() => setOpen((value) => !value)}>
+      <button ref={buttonRef} type="button" className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/60 bg-[#D4AF37]/15 px-2 py-0.5 text-[11px] font-semibold text-[#D4AF37]" data-testid="hat-trick-chip" onClick={() => setOpen((value) => !value)}>
         <Flame className="h-3 w-3" /> Hat tricks: {data.periods.week} this week
       </button>
-      {open ? (
-        <span className="absolute bottom-full left-0 z-50 mb-1 w-52 rounded-xl border border-[#D4AF37]/40 bg-[#0a0a0a] p-2 text-left text-[11px] text-ink shadow-xl" data-testid="hat-trick-popover">
+      {open ? createPortal(
+        <span
+          ref={popRef}
+          className="fixed z-[80] w-52 rounded-xl border border-[#D4AF37]/40 bg-[#0a0a0a] p-2 text-left text-[11px] text-ink shadow-xl"
+          style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
+          data-testid="hat-trick-popover"
+        >
           {PERIODS.map(([key, label]) => (
             <span key={key} className="flex justify-between gap-2 py-0.5"><span className="text-muted">{label}</span><span className="tabular-nums">{data.periods[key]}</span></span>
           ))}
           {scope === "personal" ? <span className="mt-1 block text-muted">{data.nudge}</span> : null}
-        </span>
+        </span>,
+        document.body,
       ) : null}
     </span>
   );

@@ -137,6 +137,7 @@ export function Shell2() {
             </div>
           ))}
         </nav>
+        {prefs.spotifyPlayer && location.pathname !== "/music" ? <div id="spotify-dock" className="mx-3 mb-2 shrink-0" data-testid="spotify-dock" /> : null}
         <div className="mt-auto px-3 pb-3">
           <div className="rounded-xl border border-[#2C3042] bg-gradient-to-b from-[#1C1F2C] to-[#161922] p-3">
             <div className="mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-ink">
@@ -160,12 +161,12 @@ export function Shell2() {
 
       <div className="min-w-0 pb-28 md:pb-10">
         <TopBar name={agent.name} role={role} canManage={canManage} platformOwner={Boolean(agent.platformOwner)} alerts={counts.payouts || 0} />
-        <header className="v2-topbar sticky top-0 z-30 flex items-center justify-between px-4 py-3 md:hidden">
-          <Link to="/" className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-teal font-display text-[color:var(--color-on-accent,#0a0a0a)]">{brand.agencyLabel.slice(0, 1)}</span>
-            <span className="font-display text-lg text-ink">{brand.appName || "Palace Desk"}</span>
+        <header className="v2-topbar sticky top-0 z-30 flex items-center justify-between gap-2 px-3 py-3 md:hidden">
+          <Link to="/" className="flex min-w-0 items-center gap-2">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-teal font-display text-[color:var(--color-on-accent,#0a0a0a)]">{brand.agencyLabel.slice(0, 1)}</span>
+            <span className="truncate font-display text-lg text-ink max-[430px]:hidden">{brand.appName || "Palace Desk"}</span>
           </Link>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {canManage ? (
               <button type="button" className="v2-tap rounded-full border border-[#D4AF37]/60 px-2 py-1 text-[10px] font-semibold text-[#D4AF37]" data-testid="loa-switch-mobile" onClick={() => { const next = loaMode ? "hub" : "loa"; update({ portal: next }); navigate(next === "loa" ? "/loa" : "/"); }}>
                 {loaMode ? "Hub" : "LOA"}
@@ -176,12 +177,14 @@ export function Shell2() {
             </button>
             <CarriersMenu />
             <ThemePopover />
-            <button type="button" onClick={() => window.dispatchEvent(new Event("retain:log"))} className="v2-tap flex h-9 items-center gap-1 rounded-full border border-line px-3 text-xs text-ink">
-              <Zap className="h-3.5 w-3.5 text-teal" /> Log
+            <button type="button" aria-label="Log" onClick={() => window.dispatchEvent(new Event("retain:log"))} className="v2-tap flex h-9 items-center gap-1 rounded-full border border-line px-2 text-xs text-ink min-[431px]:px-3">
+              <Zap className="h-3.5 w-3.5 text-teal" /> <span className="max-[430px]:hidden">Log</span>
             </button>
+            {prefs.spotifyPlayer && location.pathname !== "/music" ? <div id="spotify-mobile-launch" className="grid h-9 w-9 place-items-center" /> : null}
           </div>
         </header>
-        <main key={location.pathname} className={cn("v2-page mx-auto w-full", board ? "max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4" : "max-w-7xl px-4 py-5 sm:px-6 sm:py-7", prefs.spotifyPlayer && location.pathname !== "/music" ? "pb-36 md:pb-28" : "pb-8 md:pb-0")}>
+        {prefs.spotifyPlayer && location.pathname !== "/music" ? <div id="spotify-mobile-dock" className="md:hidden" data-testid="spotify-mobile-dock" /> : null}
+        <main key={location.pathname} className={cn("v2-page mx-auto w-full", board ? "max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4" : "max-w-7xl px-4 py-5 sm:px-6 sm:py-7", "pb-8 md:pb-0")}>
           <Outlet context={{ openKpi: (day: string) => { setKpiDay(day); setKpiOpen(true); } }} />
         </main>
       </div>
