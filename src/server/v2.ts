@@ -16,9 +16,9 @@ import { commissionFromPercent } from "../domain/thrive";
 import { splitByTerm } from "../domain/advance";
 import { commissionTotals, dealSnapshot, resolveRate, snapshotMap, snapshotNewDeal } from "./comp";
 import { DEFAULT_ADVANCE_PERCENT, DEFAULT_ISSUE_DAYS, DEFAULT_PAY_LAG_DAYS, payoutState, pickRate, projectCommission, round2, type Projection } from "../domain/payout";
-import { dailySeries, isProductionPeriod, lastDayOfMonth, productionRange, summarizeProduction, type ProductionPeriod } from "../domain/production";
+import { dailySeries, isProductionPeriod, isSubmittedDeal, lastDayOfMonth, productionRange, summarizeProduction, type ProductionPeriod } from "../domain/production";
 import { isHatTrick } from "../domain/game";
-import { effectivePersonalPremium, personalPremiumMinimum } from "../domain/goals";
+import { effectivePersonalPremium, effectiveTeamPremium, personalPremiumMinimum, MIN_PERSONAL_AP_MONTH } from "../domain/goals";
 import { hatTrickDaysByAgent } from "./hatTrick";
 import { chargebackImpact, customValuesFor, listCustomFields, listRetention } from "./v3";
 import { addDays, premiumOf } from "../domain/values";
@@ -554,6 +554,9 @@ export async function saveGoal(
   if (scope === "team") {
     const member = await getMembership(sql, actorId);
     if (!member || (member.role !== "manager" && !options.platformOwner)) throw new HttpError("Only a manager can set team goals.", 403);
+    if (input.metric === "premium" && input.period === "month" && input.target < MIN_PERSONAL_AP_MONTH) {
+      throw new HttpError("Team monthly premium goal must be at least $30,000.", 400);
+    }
     ownerId = member.team_id;
   }
   const existing = await sql.get<{ id: string }>("SELECT id FROM goals WHERE owner_id = ? AND scope = ? AND metric = ? AND period = ?", [ownerId, scope, input.metric, input.period]);
@@ -680,7 +683,7 @@ export async function homeData(sql: Sql, agentId: string, today: string, now: st
     }
     const teamGoals = await sql.all<GoalRow>("SELECT * FROM goals WHERE owner_id = ? AND scope = 'team'", [member.team_id]);
     const merged = mergeDays(all);
-    const goals = teamGoals.map((goal) => goalView(goal, merged, today));
+    const goals = teamGoals.map((goal) => goalView(goal.metric === "premium" && goal.period === "month" ? { ...goal, target: effectiveTeamPremium(goal.target) || goal.target } : goal, merged, today));
     if (!goals.some((goal) => goal.metric === "premium" && goal.period === "month")) {
       const sumGoals = people.reduce((total, person) => total + effectivePersonalPremium(person.monthly_goal, "month"), 0);
       if (sumGoals > 0) goals.unshift(goalView({ id: "team-sum", scope: "team", metric: "premium", period: "month", target: sumGoals }, merged, today));
@@ -875,6 +878,23 @@ export async function progressFor(sql: Sql, actorId: string, targetId: string, t
   };
 }
 
+type FeedDeal = { id: string; soldDate: string; clientName: string; carrier: string; annualPremium: number | null; pipeline: string; agentId?: string };
+
+function scoreboardFeed(deals: FeedDeal[], names?: Map<string, string>) {
+  return deals
+    .filter((deal) => isSubmittedDeal(deal.pipeline))
+    .sort((a, b) => b.soldDate.localeCompare(a.soldDate) || a.clientName.localeCompare(b.clientName))
+    .slice(0, 40)
+    .map((deal) => ({
+      id: deal.id,
+      soldDate: deal.soldDate,
+      clientName: deal.clientName,
+      agentName: deal.agentId ? names?.get(deal.agentId) ?? null : null,
+      carrier: deal.carrier,
+      ap: deal.annualPremium ?? 0,
+    }));
+}
+
 export async function productionFor(
   sql: Sql,
   actorId: string,
@@ -932,6 +952,7 @@ export async function productionFor(
     goals: { premiumMonth: goalOf("premium"), policiesMonth: goalOf("policies") },
     bests: snap.game.bests,
     deals: mine ? inRange.map((deal) => ({ ...deal, snapshot: snaps.get(deal.id) ?? null })) : inRange,
+    feed: scoreboardFeed(inRange),
     commission: mine ? await commissionTotals(sql, targetId) : null,
     customFields: fields,
     customValues: values,
@@ -979,7 +1000,7 @@ export async function homeProduction(sql: Sql, actorId: string, scope: string, p
       ? await sql.get<{ target: number }>("SELECT target FROM goals WHERE owner_id = ? AND scope = 'team' AND metric = 'premium' AND period = 'month'", [member.team_id])
       : null;
     const summed = people.reduce((total, person) => total + effectivePersonalPremium(person.monthly_goal, "month"), 0);
-    const goalTarget = teamGoal && teamGoal.target > 0 ? teamGoal.target : summed;
+    const goalTarget = teamGoal && teamGoal.target > 0 ? effectiveTeamPremium(teamGoal.target) : summed;
     const range = productionRange(period, today);
     const hatDays = await hatTrickDaysByAgent(sql, people.map((person) => person.id));
     const breakdown = [];
@@ -1024,6 +1045,12 @@ export async function homeProduction(sql: Sql, actorId: string, scope: string, p
       goals: { premiumMonth: goalTarget > 0 ? { target: goalTarget, actual: month.totalAp } : null },
       chargebacks: { month: chargeMonth, monthCount: chargeCount, ytd: chargeYtd, allTime: chargeAll },
       breakdown,
+      monthAp: month.totalAp,
+      goalTarget: goalTarget > 0 ? goalTarget : null,
+      feed: scoreboardFeed(
+        deals.filter((deal) => deal.soldDate <= summary.to && (!summary.from || deal.soldDate >= summary.from)),
+        new Map(people.map((person) => [person.id, person.name])),
+      ),
     };
   }
   const mine = await productionFor(sql, actorId, actorId, period, today, now, platformOwner);
@@ -1038,6 +1065,10 @@ export async function homeProduction(sql: Sql, actorId: string, scope: string, p
     dailyAll: mine.dailyAll,
     goal: period === "month" ? mine.goals.premiumMonth?.target ?? null : null,
     people: 1,
+    feed: mine.feed,
+    monthAp: mine.month.totalAp,
+    goalTarget: mine.goals.premiumMonth?.target ?? null,
+    chargebacks: mine.chargebacks,
   };
 }
 

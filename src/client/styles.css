@@ -108,6 +108,51 @@ html[data-theme="ocean"] body {
 .v2-pop { animation: v2-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .v2-glow { animation: v2-glow 2.4s ease-in-out infinite; }
 .v2-flame { animation: v2-flame 1.2s ease-in-out infinite; display: inline-block; }
+.sb-board{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:12px;margin-top:16px;padding:14px;background:linear-gradient(#1b1c1f,#0a0a0a 42%,#121315);color:#f3efe4;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));box-shadow:inset 0 0 0 3px #3a3d42,inset 0 0 0 5px #0a0a0a;font-family:"Saira Condensed",Inter,sans-serif}
+.sb-scan{pointer-events:none;position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(#0000 0 2px,#00000038 2px 4px)}
+.sb-main{position:relative;z-index:1;min-width:0}
+.sb-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px}
+.sb-kicker{margin:0;color:#00f0ff;font:700 13px/1 "Chakra Petch",sans-serif;letter-spacing:.16em;text-transform:uppercase}
+.sb-num{position:relative;margin:4px 0 0;color:#ffb81c;font:700 clamp(42px,7vw,72px)/.9 "Saira Condensed",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 0 18px #ffb81c66}
+.sb-num::before,.sb-num::after{content:attr(data-t);position:absolute;left:0;top:0;mix-blend-mode:screen}
+.sb-num::before{color:#00f0ff;transform:translate(-2px,0);animation:sb-glitch 3.1s steps(1) infinite}
+.sb-num::after{color:#ff2a6d;transform:translate(2px,0);animation:sb-glitch 2.3s steps(1) infinite reverse}
+@keyframes sb-glitch{0%,100%{clip-path:inset(0)}84%{clip-path:inset(12% 0 60% 0);transform:translate(-8px,0)}88%{clip-path:inset(56% 0 18% 0);transform:translate(7px,0)}92%{clip-path:inset(34% 0 44% 0);transform:translate(-4px,0)}96%{clip-path:inset(0)}}
+.sb-sub{margin:4px 0 0;color:#c9fbff;font-size:14px}
+.sb-ring{display:flex;align-items:center;gap:8px;color:#fcee0a}
+.sb-ring svg{width:72px;height:72px;transform:rotate(-90deg)}
+.sb-ring-track,.sb-ring-fill{fill:none;stroke-width:7}
+.sb-ring-track{stroke:#00f0ff33}
+.sb-ring-fill{stroke:#00f0ff;stroke-linecap:butt}
+.sb-ring b{display:block;font-size:22px;line-height:1}
+.sb-ring span{color:#c9fbff;font-size:12px}
+.sb-ring-gold{color:#D4AF37}
+.sb-ring-gold .sb-ring-fill{stroke:#D4AF37}
+.sb-crush .sb-ring-gold{animation:sb-pulse 1s ease-in-out infinite}
+@keyframes sb-pulse{50%{filter:drop-shadow(0 0 10px #D4AF37);transform:scale(1.04)}}
+.sb-replay{border:1px solid #fcee0a;background:#0a0a0a;color:#fcee0a;padding:6px 10px;font:700 13px "Chakra Petch",sans-serif}
+.sb-plot{position:relative;height:220px;margin-top:10px;border:1px solid #4a4d53;background:#070604}
+.sb-plot canvas{display:block;width:100%;height:100%}
+.sb-tip{position:absolute;left:8px;bottom:8px;margin:0;padding:4px 8px;background:#0a0a0ae6;border:1px solid #D4AF37;color:#fff;font-size:13px}
+.sb-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.sb-chips li{flex:1 1 8rem;border:1px solid #00f0ff;background:#0a0a0a;padding:6px 8px;text-align:center;font-weight:700;color:#f3efe4}
+.sb-chips li:nth-child(2){border-color:#fcee0a;color:#fcee0a}
+.sb-chip-bad{border-color:#ff4a3d!important;color:#ff9d94!important}
+.sb-feed{position:relative;z-index:1;min-width:0;border-left:1px solid #00f0ff55;padding-left:10px}
+.sb-feed-title{margin:0 0 6px;color:#ffb81c;font:700 14px "Chakra Petch",sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.sb-feed ul{margin:0;padding:0;list-style:none;max-height:320px;overflow:auto}
+.sb-feed li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:2px 8px;padding:6px 0;border-top:1px solid #1f1f1f;animation:sb-row .35s ease both}
+.sb-feed-date{color:#8f897b;font-size:12px}
+.sb-feed-who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3efe4}
+.sb-feed-carrier{grid-column:2;color:#8f897b;font-size:12px}
+.sb-feed-ap{grid-column:3;grid-row:1/span 2;align-self:center;color:#3dff88;font-variant-numeric:tabular-nums;font-weight:700}
+.sb-feed-empty{display:block!important;color:#8f897b}
+@keyframes sb-row{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.sb-marquee{grid-column:1/-1;position:relative;z-index:3;overflow:hidden;margin:-14px -14px 0;background:#D4AF37;color:#0a0a0a;font:700 18px/1.6 "Saira Condensed",sans-serif;letter-spacing:.18em;white-space:nowrap}
+.sb-marquee span{display:inline-block;padding-right:2rem;animation:sb-scroll 6s linear infinite}
+@keyframes sb-scroll{to{transform:translateX(-100%)}}
+@media(max-width:720px){.sb-board{grid-template-columns:1fr}.sb-feed{border-left:0;border-top:1px solid #00f0ff55;padding:10px 0 0}.sb-feed ul{max-height:220px}.sb-plot{height:180px}}
+@media(prefers-reduced-motion:reduce){.sb-num::before,.sb-num::after,.sb-marquee span,.sb-feed li,.sb-crush .sb-ring-gold{animation:none!important}}
 #spotify-dock { height: 3rem; }
 html[data-spotify="open"] #spotify-dock { height: 7.75rem; }
 #spotify-mobile-dock { display: none; height: 0; }

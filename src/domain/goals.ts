@@ -9,3 +9,9 @@ export function personalPremiumMinimum(period: string): number {
 export function effectivePersonalPremium(target: number, period: string): number {
   return Math.max(Number.isFinite(target) ? target : 0, personalPremiumMinimum(period));
 }
+
+/** A saved team monthly AP goal below the agency floor reads as $30,000. */
+export function effectiveTeamPremium(target: number): number {
+  if (!Number.isFinite(target) || target <= 0) return 0;
+  return Math.max(target, MIN_PERSONAL_AP_MONTH);
+}
