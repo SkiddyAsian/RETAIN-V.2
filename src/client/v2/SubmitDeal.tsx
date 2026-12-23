@@ -241,7 +241,7 @@ function ProjectionCard({ projection, carrier, rateDraft, setRateDraft, saveRate
           <p className="text-[11px] text-muted">around {day(projection.advanceDate, true)}</p>
         </div>
         <div className="rounded-xl bg-paper/50 p-2">
-          <p className="text-[11px] uppercase tracking-wider text-muted">As earned {Math.round((100 - projection.advancePercent) * 100) / 100}%</p>
+          <p className="text-[11px] uppercase tracking-wider text-muted">Back ends {Math.round((100 - projection.advancePercent) * 100) / 100}%</p>
           <p className="font-semibold" data-testid="proj-remaining">{money(projection.backend, true)}</p>
           <p className="text-[11px] text-muted">{earnedRange(projection.advanceMonths ?? 9)}</p>
         </div>

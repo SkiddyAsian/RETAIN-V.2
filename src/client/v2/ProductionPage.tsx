@@ -559,7 +559,7 @@ function DealTable({ deals, fields, values, editable, onDetails, onEdit }: { dea
               <td className="py-2">{deal.pipeline}</td>
               <td className="py-2 text-right font-medium text-ink">{deal.annualPremium ? money(deal.annualPremium, true) : "Not set"}</td>
               {showComm ? <td className="py-2 pl-3 text-muted" data-testid="deal-comp-level">{snapshotLabel(deal.snapshot)}{deal.snapshot?.rate != null ? <span className="text-[11px]"> · {deal.snapshot.rate}%</span> : null}</td> : null}
-              {showComm ? <td className="py-2 text-right font-medium text-teal" data-testid="deal-commission-cell" title={deal.snapshot?.commission != null ? `Advance ${money(deal.snapshot.advance ?? 0, true)} · Remaining ${money(deal.snapshot.backend ?? 0, true)}` : undefined}>{isLostPipeline(deal.pipeline) ? "Not counted" : deal.snapshot?.commission != null ? money(deal.snapshot.commission, true) : "No rate"}</td> : null}
+              {showComm ? <td className="py-2 text-right font-medium text-teal" data-testid="deal-commission-cell" title={deal.snapshot?.commission != null ? `Advance ${money(deal.snapshot.advance ?? 0, true)} · Back ends ${money(deal.snapshot.backend ?? 0, true)}` : undefined}>{isLostPipeline(deal.pipeline) ? "Not counted" : deal.snapshot?.commission != null ? money(deal.snapshot.commission, true) : "No rate"}</td> : null}
               {fields.map((field) => <td key={field.id} className="py-2 pl-3 text-muted">{values[deal.id]?.[field.id] || "-"}</td>)}
               {fields.length || showComm ? <td className="py-2 pl-3 text-right"><button type="button" className="text-xs text-teal hover:underline" onClick={(event) => { event.stopPropagation(); onDetails(deal); }}>Details</button></td> : null}
             </tr>

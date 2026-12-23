@@ -47,7 +47,7 @@ export function advanceLabel(months: number): string {
 export function advanceDetail(months: number): string {
   if (months <= 0) return "Paid monthly as the client pays, months 1 to 12";
   if (months >= 12) return "Full first year paid up front";
-  return `Rest paid as earned, months ${months + 1} to 12`;
+  return `Back ends paid months ${months + 1} to 12`;
 }
 
 export function advancePercentOf(months: number): number {

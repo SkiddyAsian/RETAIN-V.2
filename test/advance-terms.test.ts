@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceLabel, advancePercentOf, earnedMonths, monthsFromPercent, splitByTerm } from "../src/domain/advance";
+import { advanceDetail, advanceLabel, advancePercentOf, earnedMonths, monthsFromPercent, splitByTerm } from "../src/domain/advance";
 import { projectCommission } from "../src/domain/payout";
 import { submitDeal } from "../src/server/desk";
 import { advanceFor, commissionTotals, setCarrierAdvance, setCompSelection, snapshotMap, snapshotNewDeal } from "../src/server/comp";
@@ -31,6 +31,8 @@ const deal = {
 describe("advance terms", () => {
   it("labels and converts every term", () => {
     expect([12, 9, 6, 0].map(advanceLabel)).toEqual(["12-month advance", "9-month advance", "6-month advance", "As-earned"]);
+    expect(advanceDetail(9)).toBe("Back ends paid months 10 to 12");
+    expect(advanceDetail(0)).toBe("Paid monthly as the client pays, months 1 to 12");
     expect([12, 9, 6, 0].map(advancePercentOf)).toEqual([100, 75, 50, 0]);
     expect(monthsFromPercent(75)).toBe(9);
     expect(monthsFromPercent(50)).toBe(6);

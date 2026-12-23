@@ -132,7 +132,7 @@ export async function setCustomValues(sql: Sql, agentId: string, entityId: strin
 
 // ---------- Carriers with the agent's commission level ----------
 
-export const ADVANCE_NOTE = "The Thrive board lists commission percentages, not advance terms. Every carrier starts on the standard 9-month advance (75% up front, months 10 to 12 paid as earned). Switch a carrier to 12-month, 6-month, or as-earned if its contract says so.";
+export const ADVANCE_NOTE = "The Thrive board lists commission percentages, not advance terms. Every carrier starts on the standard 9-month advance (75% up front, back ends paid months 10 to 12). Switch a carrier to 12-month, 6-month, or as-earned if its contract says so.";
 
 export const EXAMPLE_NOTE = "Rates come from the Thrive commission board at your selected comp level. Example means the board does not list that carrier.";
 

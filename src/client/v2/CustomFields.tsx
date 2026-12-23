@@ -117,7 +117,7 @@ function CommissionBlock({ snap }: { snap: DealSnapshot }) {
     ["Rate on annual premium", snap.rate != null ? `${snap.rate}%` : "No rate"],
     ["Advance term", snap.advanceLabel ?? "9-month advance"],
     [snap.advanceMonths === 0 ? "Advance" : `Advance (${termPercent(snap.advanceMonths)}%)`, snap.advance != null ? money(snap.advance, true) : "Not set"],
-    [`Paid as earned (${100 - termPercent(snap.advanceMonths)}%)`, snap.backend != null ? money(snap.backend, true) : "Not set"],
+    [`Back ends (${100 - termPercent(snap.advanceMonths)}%)`, snap.backend != null ? money(snap.backend, true) : "Not set"],
     ["Total expected commission", snap.commission != null ? money(snap.commission, true) : "Not set"],
   ];
   return (

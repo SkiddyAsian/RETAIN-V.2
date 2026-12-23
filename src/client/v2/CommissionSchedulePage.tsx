@@ -195,7 +195,7 @@ export function CommissionSchedulePage() {
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               <div><p className="v2-stat-label">Commission</p><p className="mt-1 text-xl font-bold tabular-nums text-ink">{quote.commission == null ? "No rate" : money(quote.commission, true)}</p></div>
               <div><p className="v2-stat-label">Advance {quote.advancePercent}%</p><p className="mt-1 text-xl font-bold tabular-nums text-[#D4AF37]">{quote.advance == null ? "No rate" : money(quote.advance, true)}</p></div>
-              <div><p className="v2-stat-label">Remaining</p><p className="mt-1 text-xl font-bold tabular-nums text-ink">{quote.remaining == null ? "No rate" : money(quote.remaining, true)}</p></div>
+              <div><p className="v2-stat-label">Back ends</p><p className="mt-1 text-xl font-bold tabular-nums text-ink">{quote.remaining == null ? "No rate" : money(quote.remaining, true)}</p></div>
             </div>
             <p className="mt-3 text-xs text-muted">{term?.label ?? "9-month advance"}. Annual premium used: {money(annual, true)}.</p>
             {quote.months.length ? (

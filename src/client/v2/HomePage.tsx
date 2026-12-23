@@ -64,14 +64,14 @@ export function HomePage() {
     </div>
     <p className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/70 bg-paper/40 px-3 py-2 text-xs text-muted" data-testid="home-commission">
       <span>Commission on your deals ({data.commission.compLabel} now)</span>
-      <span className="text-ink"><b className="text-teal">{money(data.commission.expectedTotal)}</b> total · {money(data.commission.advance)} advanced · {money(data.commission.remaining)} pending</span>
+      <span className="text-ink"><b className="text-teal">{money(data.commission.expectedTotal)}</b> total · {money(data.commission.advance)} advanced · {money(data.commission.remaining)} back ends</span>
     </p>
     <ul className="mt-3 divide-y divide-line/70">
       {data.payouts.next.length ? data.payouts.next.map((item) => (
         <li key={item.id} className="flex items-center justify-between gap-2 py-2 text-sm">
           <span className="min-w-0">
             <span className="block truncate text-ink">{item.clientName}</span>
-            <span className="text-[11px] text-muted">{item.carrier} · {item.kind === "advance" ? "Advance" : `Backend ${item.installment}/3`}</span>
+            <span className="text-[11px] text-muted">{item.carrier} · {item.kind === "advance" ? "Advance" : `Back ends ${item.installment}/3`}</span>
           </span>
           <span className="text-right">
             <span className="block font-semibold text-ink">{money(item.expectedAmount, true)}</span>

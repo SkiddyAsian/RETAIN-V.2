@@ -107,7 +107,7 @@ export function CommissionTotalsCard({ totals, className }: { totals: Commission
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Figure label="Total expected" value={money(totals.expectedTotal, true)} tone="gold" testId="comm-total" />
         <Figure label="Advanced up front" value={money(totals.advance, true)} testId="comm-advanced" />
-        <Figure label="Paid as earned" value={money(totals.remaining, true)} testId="comm-pending" />
+        <Figure label="Back ends" value={money(totals.remaining, true)} testId="comm-pending" />
         <Figure label="Received" value={money(totals.paid, true)} testId="comm-paid" />
       </div>
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
