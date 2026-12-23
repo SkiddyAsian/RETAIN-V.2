@@ -4,7 +4,7 @@ import { useAuth } from "../auth";
 import { Odometer, Particles } from "./motion";
 import { usePrefs } from "./prefs";
 import { HatTrickChip } from "./HatTrick";
-import { TotalApChart } from "./TotalApChart";
+import { Scoreboard, type ScoreboardDeal } from "./Scoreboard";
 import { Segmented, money, useApi } from "./ui";
 
 type Payload = {
@@ -18,6 +18,12 @@ type Payload = {
   dailyAll: DailyPoint[];
   goal: number | null;
   people: number;
+  feed?: ScoreboardDeal[];
+  monthAp?: number;
+  goalTarget?: number | null;
+  month?: { totalAp: number };
+  goals?: { premiumMonth: { target: number } | null };
+  chargebacks?: { month: number; monthCount: number };
 };
 
 const RANGE_FOR: Record<ProductionPeriod, "month" | "ytd" | "all"> = { month: "month", ytd: "ytd", all: "all" };
@@ -79,7 +85,20 @@ export function HomeProduction() {
             {scope === "team" ? ` · ${data.people} ${data.people === 1 ? "person" : "people"}` : ""}
             {data.missingPremium ? ` · ${data.missingPremium} missing premium` : ""}
           </p>
-          <TotalApChart points={data.dailyAll} today={data.today} range={RANGE_FOR[period]} replayKey={`home-${scope}-${period}-${data.totalAp}`} goal={data.goal} />
+          <Scoreboard
+            points={data.dailyAll}
+            today={data.today}
+            range={RANGE_FOR[period]}
+            totalAp={data.totalAp}
+            dealCount={data.dealsInPeriod}
+            chargebackCount={data.chargebacks?.monthCount ?? 0}
+            chargebackAmount={data.chargebacks?.month ?? 0}
+            goal={data.goalTarget ?? data.goals?.premiumMonth?.target ?? data.goal}
+            monthAp={data.monthAp ?? data.month?.totalAp ?? data.totalAp}
+            feed={data.feed ?? []}
+            teamMode={scope === "team"}
+            replayKey={`home-${scope}-${period}-${data.totalAp}`}
+          />
         </div>
       ) : null}
     </section>

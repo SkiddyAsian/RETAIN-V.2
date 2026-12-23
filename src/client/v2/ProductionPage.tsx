@@ -14,7 +14,7 @@ import { cn } from "../lib/cn";
 import { CARD_DESIGNS, cardFileName, drawMonthCard, monthCardBlob, type CardDesign, type CardFormat, type MonthCardInput } from "./monthCard";
 import { DealDetailsDialog } from "./CustomFields";
 import { DailyChart, type RangeKey } from "./DailyChart";
-import { TotalApChart } from "./TotalApChart";
+import { Scoreboard, type ScoreboardDeal } from "./Scoreboard";
 import { HatTrickChip } from "./HatTrick";
 import { CommissionTotalsCard, snapshotLabel, type CommissionTotals, type DealSnapshot } from "./comp";
 import { CountUp, Odometer, Particles, Tilt, firstTimeThisSession, stagger, useMotion } from "./motion";
@@ -30,6 +30,9 @@ type TeamPayload = {
   goals: { premiumMonth: { target: number; actual: number } | null };
   chargebacks: { month: number; monthCount: number; ytd: number; allTime: number };
   breakdown: { id: string; name: string; ap: number; deals: number; hatTricks: number; chargebacks: number; goal: number; goalPct: number | null }[];
+  feed?: ScoreboardDeal[];
+  monthAp?: number;
+  goalTarget?: number | null;
 };
 type Payload = {
   today: string;
@@ -42,6 +45,7 @@ type Payload = {
   goals: { premiumMonth: { target: number; actual: number } | null; policiesMonth: { target: number; actual: number } | null };
   bests: { bestDayPremium: number; bestWeekPremium: number; mostDialsDay: number; mostDealsWeek: number };
   deals: (ProductionDealInput & { snapshot?: DealSnapshot | null })[];
+  feed?: ScoreboardDeal[];
   commission: CommissionTotals | null;
   customFields: CustomField[];
   customValues: Record<string, Record<string, string>>;
@@ -297,7 +301,20 @@ export function ProductionPage() {
             <p className="max-w-[10rem] text-xs text-muted lg:text-right">{goal ? `${money(m.totalAp)} of ${money(goal.target)} AP this month` : teamData ? "No team goal set" : `${xpIn.toLocaleString()} of ${xpSpan.toLocaleString()} XP`}</p>
           </div>
         </div>
-        <TotalApChart points={teamData?.dailyAll ?? data.dailyAll} today={data.today} range={RANGE_FOR[period]} replayKey={`${teamData ? "team" : data.agent.id}-${period}-${s.totalAp}`} goal={goal?.target ?? null} />
+        <Scoreboard
+          points={teamData?.dailyAll ?? data.dailyAll}
+          today={data.today}
+          range={RANGE_FOR[period]}
+          totalAp={s.totalAp}
+          dealCount={s.dealsInPeriod}
+          chargebackCount={chargebacks.monthCount}
+          chargebackAmount={chargebacks.month}
+          goal={goal?.target ?? null}
+          monthAp={m.totalAp}
+          feed={teamData?.feed ?? data.feed ?? data.deals.map((deal) => ({ id: deal.id, soldDate: deal.soldDate, clientName: deal.clientName, carrier: deal.carrier, ap: deal.annualPremium ?? 0 }))}
+          teamMode={Boolean(teamData)}
+          replayKey={`${teamData ? "team" : data.agent.id}-${period}-${s.totalAp}`}
+        />
         {/* Milestone ticker and next-level XP bar */}
         <div className="relative mt-6 overflow-hidden rounded-xl border border-line/80 bg-[var(--color-paper)]/50 py-2" aria-label="Milestones">
           <div className={cn("flex w-max gap-10 px-4 text-xs text-ink", motion && "v2-marquee")} data-testid="ticker">
@@ -641,7 +658,7 @@ function TeamBreakdown({ rows }: { rows: TeamPayload["breakdown"] }) {
         <tbody>
           {sorted.map((row) => (
             <tr key={row.id} className="border-t border-line/70">
-              <td className="px-2 py-2"><Link to={`/production/${row.id}`} className="text-teal hover:underline">{row.name}</Link></td>
+              <td className="px-2 py-2"><Link to={`/production/${row.id}`} className="text-teal hover:underline">{row.name}</Link>{row.goalPct != null && row.goalPct > 1 ? <span className="ml-2 rounded-full border border-[#D4AF37] px-1.5 py-0.5 text-[10px] font-semibold text-[#D4AF37]">Over goal</span> : null}</td>
               <td className="px-2 py-2 tabular-nums text-ink">{money(row.ap)}</td>
               <td className="px-2 py-2 tabular-nums text-ink">{row.deals}</td>
               <td className="px-2 py-2 tabular-nums text-ink">{row.hatTricks}</td>
