@@ -22,6 +22,15 @@ import { usePrefs } from "./prefs";
 import { Bar, Card, Confetti, Empty, Ring, Segmented, money, useApi } from "./ui";
 
 type Lite = { label: string; totalAp: number; dealsInPeriod: number; avgMonthlyPremium: number | null };
+type TeamPayload = {
+  summary: ProductionSummary;
+  month: ProductionSummary;
+  dailyAll: DailyPoint[];
+  compare: { prevMonth: Lite; priorYtd: Lite; monthEnd: string };
+  goals: { premiumMonth: { target: number; actual: number } | null };
+  chargebacks: { month: number; monthCount: number; ytd: number; allTime: number };
+  breakdown: { id: string; name: string; ap: number; deals: number; hatTricks: number; chargebacks: number; goal: number; goalPct: number | null }[];
+};
 type Payload = {
   today: string;
   you: boolean;
@@ -78,8 +87,11 @@ export function ProductionPage() {
   const { prefs, update } = usePrefs();
   const motion = useMotion();
   const [period, setPeriod] = useState<ProductionPeriod>(prefs.productionPeriod);
+  const canManage = Boolean(agent?.managerPortal || agent?.teamRole === "manager" || agent?.platformOwner);
+  const teamMode = canManage && !id && prefs.homeProductionScope === "team";
   const path = id ? `/api/v2/production/${id}?period=${period}` : `/api/v2/production?period=${period}`;
   const { data, error } = useApi<Payload>(path);
+  const team = useApi<TeamPayload>(teamMode ? `/api/v2/home-production?scope=team&period=${period}` : null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
   const [picked, setPicked] = useState<CardDesign | null>(null);
@@ -171,14 +183,18 @@ export function ProductionPage() {
   }
 
   if (error) return <Empty>{error}</Empty>;
-  if (!data) return <div className="h-80 animate-pulse rounded-3xl border border-line bg-card" />;
+  if (!data || (teamMode && !team.data && !team.error)) return <div className="h-80 animate-pulse rounded-3xl border border-line bg-card" />;
+  if (teamMode && team.error) return <Empty>{team.error}</Empty>;
 
-  const s = data.summary;
-  const m = data.month;
+  const teamData = teamMode ? team.data : null;
+  const s = teamData?.summary ?? data.summary;
+  const m = teamData?.month ?? data.month;
   const monthKey = data.today.slice(0, 7);
-  const prev = period === "ytd" ? data.compare.priorYtd : period === "month" ? data.compare.prevMonth : null;
-  const prevLabel = period === "ytd" ? "last year" : data.compare.prevMonth.label.split(" ")[0]!;
-  const goal = data.goals.premiumMonth;
+  const compare = teamData?.compare ?? data.compare;
+  const prev = period === "ytd" ? compare.priorYtd : period === "month" ? compare.prevMonth : null;
+  const prevLabel = period === "ytd" ? "last year" : compare.prevMonth.label.split(" ")[0]!;
+  const goal = teamData ? teamData.goals.premiumMonth : data.goals.premiumMonth;
+  const chargebacks = teamData?.chargebacks ?? data.chargebacks;
   const g = data.game;
   const xpSpan = Math.max(1, g.xpNext - g.xpFloor);
   const xpIn = Math.max(0, g.xp - g.xpFloor);
@@ -190,12 +206,14 @@ export function ProductionPage() {
   const monthBest = m.bestDay;
 
   const ticker: { icon: typeof Flame; text: string }[] = [
-    { icon: Flame, text: `${g.streak} day streak${g.bestStreak > g.streak ? ` (best ${g.bestStreak})` : ""}` },
-    { icon: Crown, text: `Level ${g.level} ${g.rank}, ${Math.max(0, g.xpNext - g.xp).toLocaleString()} XP to level ${g.level + 1}` },
+    ...(teamData ? [{ icon: Crown, text: `${teamData.breakdown.length} people on the team` }] : [
+      { icon: Flame, text: `${g.streak} day streak${g.bestStreak > g.streak ? ` (best ${g.bestStreak})` : ""}` },
+      { icon: Crown, text: `Level ${g.level} ${g.rank}, ${Math.max(0, g.xpNext - g.xp).toLocaleString()} XP to level ${g.level + 1}` },
+    ]),
     ...(goal ? [{ icon: Award, text: `${Math.round((m.totalAp / goal.target) * 100)}% of the monthly AP goal (${money(goal.target)})` }] : []),
     ...(monthBest ? [{ icon: Star, text: `Best day this month: ${money(monthBest.premium)} on ${monthBest.day.slice(5)}` }] : []),
     { icon: Zap, text: `${m.dealsInPeriod} ${m.dealsInPeriod === 1 ? "deal" : "deals"} submitted in ${m.label}` },
-    ...(m.totalAp > 0 && m.totalAp >= bestMonthPremium ? [{ icon: TrendingUp, text: "Your best month of the last 12" }] : bestMonth && bestMonth.premium > 0 ? [{ icon: TrendingUp, text: `Best of the last 12: ${bestMonth.label} at ${money(bestMonth.premium)}` }] : []),
+    ...(m.totalAp > 0 && m.totalAp >= bestMonthPremium ? [{ icon: TrendingUp, text: teamData ? "Team best month of the last 12" : "Your best month of the last 12" }] : bestMonth && bestMonth.premium > 0 ? [{ icon: TrendingUp, text: `Best of the last 12: ${bestMonth.label} at ${money(bestMonth.premium)}` }] : []),
   ];
 
   return (
@@ -211,12 +229,20 @@ export function ProductionPage() {
 
       <header className="v2-rise flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="v2-eyebrow text-[11px] font-semibold uppercase tracking-[0.2em] text-teal">Personal production</p>
+          <p className="v2-eyebrow text-[11px] font-semibold uppercase tracking-[0.2em] text-teal">{teamData ? "Team production" : "Personal production"}</p>
           <h1 className="mt-1 font-display text-3xl leading-tight text-ink sm:text-4xl">
-            {data.you ? "Your " : null}<span className="v2-gold-text">production</span>
-            {data.you ? null : <span className="block font-sans text-xl font-medium text-muted">{data.agent.name}</span>}
+            {teamData ? <span className="v2-gold-text">Team production</span> : data.you ? <>Your <span className="v2-gold-text">production</span></> : <span className="v2-gold-text">production</span>}
+            {data.you || teamData ? null : <span className="block font-sans text-xl font-medium text-muted">{data.agent.name}</span>}
           </h1>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        {canManage && !id ? (
+          <Segmented
+            value={teamMode ? "team" : "personal"}
+            onChange={(next) => update({ homeProductionScope: next })}
+            options={[{ value: "personal", label: "Personal" }, { value: "team", label: "Team" }]}
+          />
+        ) : null}
         <Segmented
           value={period}
           onChange={changePeriod}
@@ -226,6 +252,7 @@ export function ProductionPage() {
             { value: "all", label: "All time" },
           ]}
         />
+        </div>
       </header>
 
       {/* Hero */}
@@ -236,11 +263,17 @@ export function ProductionPage() {
         <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border border-[var(--g2)]/60 bg-[var(--g2)]/15 px-3 py-1 text-xs font-semibold text-teal" data-testid="rank-badge">
-                <Crown className="h-3.5 w-3.5" /> Lv {g.level} {g.rank}
-                <span className="v2-shimmer pointer-events-none absolute inset-0" />
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs text-ink"><Flame className="v2-flame h-3.5 w-3.5 text-teal" /> {g.streak} day streak</span>
+              {teamData ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--g2)]/60 bg-[var(--g2)]/15 px-3 py-1 text-xs font-semibold text-teal">{teamData.breakdown.length} people</span>
+              ) : (
+                <>
+                  <span className="relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border border-[var(--g2)]/60 bg-[var(--g2)]/15 px-3 py-1 text-xs font-semibold text-teal" data-testid="rank-badge">
+                    <Crown className="h-3.5 w-3.5" /> Lv {g.level} {g.rank}
+                    <span className="v2-shimmer pointer-events-none absolute inset-0" />
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs text-ink"><Flame className="v2-flame h-3.5 w-3.5 text-teal" /> {g.streak} day streak</span>
+                </>
+              )}
               <span className="text-xs text-muted">{s.label}</span>
             </div>
             <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">Total AP</p>
@@ -250,21 +283,21 @@ export function ProductionPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <MomChip value={prev ? delta(s.totalAp, prev.totalAp) : null} label={`vs ${prevLabel}`} />
               {prev ? <MomChip value={delta(s.dealsInPeriod, prev.dealsInPeriod)} label="deals" /> : null}
-              {data.chargebacks.monthCount > 0 ? (
-                <Link to="/chargebacks" className="inline-flex items-center gap-1 rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger"><RotateCcw className="h-3 w-3" /> {data.chargebacks.monthCount} chargeback{data.chargebacks.monthCount === 1 ? "" : "s"} this month, {money(data.chargebacks.month)}</Link>
+              {chargebacks.monthCount > 0 ? (
+                <Link to="/chargebacks" className="inline-flex items-center gap-1 rounded-full border border-danger/40 bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger"><RotateCcw className="h-3 w-3" /> {chargebacks.monthCount} chargeback{chargebacks.monthCount === 1 ? "" : "s"} this month, {money(chargebacks.month)}</Link>
               ) : null}
-              <HatTrickChip />
+              <HatTrickChip scope={teamData ? "team" : "personal"} />
             </div>
             <p className="mt-3 max-w-xl text-xs leading-relaxed text-muted">
               {s.missingPremium ? `${s.missingPremium} ${s.missingPremium === 1 ? "policy" : "policies"} missing premium, left out of the total.` : `${s.dealsInPeriod} submitted ${period === "month" ? "this month" : "in this period"}.`}
             </p>
           </div>
           <div className="flex items-center gap-5 lg:flex-col lg:items-end">
-            <Ring value={goal ? m.totalAp / goal.target : g.levelProgress} size={132} stroke={11} label={goal ? `${Math.min(999, Math.round((m.totalAp / goal.target) * 100))}%` : `Lv ${g.level}`} sub={goal ? "of goal" : "to next"} />
-            <p className="max-w-[10rem] text-xs text-muted lg:text-right">{goal ? `${money(m.totalAp)} of ${money(goal.target)} AP this month` : `${xpIn.toLocaleString()} of ${xpSpan.toLocaleString()} XP`}</p>
+            <Ring value={goal ? m.totalAp / goal.target : teamData ? 0 : g.levelProgress} size={132} stroke={11} label={goal ? `${Math.min(999, Math.round((m.totalAp / goal.target) * 100))}%` : teamData ? "Team" : `Lv ${g.level}`} sub={goal ? "of goal" : teamData ? "no goal" : "to next"} />
+            <p className="max-w-[10rem] text-xs text-muted lg:text-right">{goal ? `${money(m.totalAp)} of ${money(goal.target)} AP this month` : teamData ? "No team goal set" : `${xpIn.toLocaleString()} of ${xpSpan.toLocaleString()} XP`}</p>
           </div>
         </div>
-        <TotalApChart points={data.dailyAll} today={data.today} range={RANGE_FOR[period]} replayKey={`${data.agent.id}-${period}-${s.totalAp}`} goal={goal?.target ?? null} />
+        <TotalApChart points={teamData?.dailyAll ?? data.dailyAll} today={data.today} range={RANGE_FOR[period]} replayKey={`${teamData ? "team" : data.agent.id}-${period}-${s.totalAp}`} goal={goal?.target ?? null} />
         {/* Milestone ticker and next-level XP bar */}
         <div className="relative mt-6 overflow-hidden rounded-xl border border-line/80 bg-[var(--color-paper)]/50 py-2" aria-label="Milestones">
           <div className={cn("flex w-max gap-10 px-4 text-xs text-ink", motion && "v2-marquee")} data-testid="ticker">
@@ -273,11 +306,15 @@ export function ProductionPage() {
             ))}
           </div>
         </div>
+        {teamData ? null : (
         <div className="relative mt-3">
           <div className="flex items-start justify-between gap-2 text-[11px] text-muted"><span className="shrink-0">Level {g.level}</span><span className="min-w-0 text-right">{Math.max(0, g.xpNext - g.xp).toLocaleString()} XP to level {g.level + 1}</span></div>
           <div className="v2-stripe mt-1"><i style={{ width: `${Math.max(2, Math.min(100, (xpIn / xpSpan) * 100))}%` }} /><b style={{ left: `${Math.max(2, Math.min(100, (xpIn / xpSpan) * 100))}%` }} /></div>
         </div>
+        )}
       </section>
+
+      {teamData ? <TeamBreakdown rows={teamData.breakdown} /> : null}
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="stat-cards">
@@ -383,6 +420,8 @@ export function ProductionPage() {
 
       {!data.you ? (
         <p className="text-center text-sm text-muted">
+          <Link to="/production" className="text-teal">Back to production</Link>
+          {" · "}
           Viewing downline production. <Link to={`/progress/${data.agent.id}`} className="text-teal">Open progress</Link>
         </p>
       ) : null}
@@ -570,5 +609,48 @@ function DealTable({ deals, fields, values, editable, onDetails, onEdit }: { dea
       </table>
     </div>
     </>
+  );
+}
+
+function TeamBreakdown({ rows }: { rows: TeamPayload["breakdown"] }) {
+  const [sort, setSort] = useState<"name" | "ap" | "deals" | "hatTricks" | "chargebacks" | "goalPct">("ap");
+  const sorted = [...rows].sort((a, b) => {
+    if (sort === "name") return a.name.localeCompare(b.name);
+    return (b[sort] ?? -1) - (a[sort] ?? -1);
+  });
+  const heads: { key: typeof sort; label: string }[] = [
+    { key: "name", label: "Agent" },
+    { key: "ap", label: "AP" },
+    { key: "deals", label: "Deals" },
+    { key: "hatTricks", label: "Hat tricks" },
+    { key: "chargebacks", label: "Chargebacks" },
+    { key: "goalPct", label: "% of goal" },
+  ];
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-line" data-testid="team-breakdown">
+      <table className="v2-table w-full min-w-[36rem] text-left text-sm">
+        <thead className="v2-th">
+          <tr>
+            {heads.map((head) => (
+              <th key={head.key} className="px-2 py-2">
+                <button type="button" className="text-left" onClick={() => setSort(head.key)}>{head.label}</button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((row) => (
+            <tr key={row.id} className="border-t border-line/70">
+              <td className="px-2 py-2"><Link to={`/production/${row.id}`} className="text-teal hover:underline">{row.name}</Link></td>
+              <td className="px-2 py-2 tabular-nums text-ink">{money(row.ap)}</td>
+              <td className="px-2 py-2 tabular-nums text-ink">{row.deals}</td>
+              <td className="px-2 py-2 tabular-nums text-ink">{row.hatTricks}</td>
+              <td className="px-2 py-2 tabular-nums text-ink">{row.chargebacks}</td>
+              <td className="px-2 py-2 tabular-nums text-ink">{row.goalPct == null ? "No goal" : `${Math.round(row.goalPct * 100)}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

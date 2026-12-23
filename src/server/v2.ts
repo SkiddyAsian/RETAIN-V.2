@@ -16,7 +16,9 @@ import { commissionFromPercent } from "../domain/thrive";
 import { splitByTerm } from "../domain/advance";
 import { commissionTotals, dealSnapshot, resolveRate, snapshotMap, snapshotNewDeal } from "./comp";
 import { DEFAULT_ADVANCE_PERCENT, DEFAULT_ISSUE_DAYS, DEFAULT_PAY_LAG_DAYS, payoutState, pickRate, projectCommission, round2, type Projection } from "../domain/payout";
-import { dailySeries, isProductionPeriod, lastDayOfMonth, summarizeProduction, type ProductionPeriod } from "../domain/production";
+import { dailySeries, isProductionPeriod, lastDayOfMonth, productionRange, summarizeProduction, type ProductionPeriod } from "../domain/production";
+import { isHatTrick } from "../domain/game";
+import { hatTrickDaysByAgent } from "./hatTrick";
 import { chargebackImpact, customValuesFor, listCustomFields, listRetention } from "./v3";
 import { addDays, premiumOf } from "../domain/values";
 import { descendantTeamIds, downline } from "./agency";
@@ -952,6 +954,7 @@ export async function homeProduction(sql: Sql, actorId: string, scope: string, p
     const rows = await dealsFor(sql, people.map((person) => person.id));
     const deals = rows.filter((deal) => deal.pipeline_status).map((deal) => ({
       id: deal.id,
+      agentId: deal.agent_id,
       clientName: deal.client_name,
       carrier: deal.carrier,
       product: deal.product,
@@ -962,6 +965,44 @@ export async function homeProduction(sql: Sql, actorId: string, scope: string, p
       monthlyPremium: deal.monthly_premium,
     }));
     const summary = summarizeProduction(deals, today, period);
+    const month = summarizeProduction(deals, today, "month");
+    const prevMonthEnd = addDays(`${today.slice(0, 7)}-01`, -1);
+    const prevMonth = summarizeProduction(deals, prevMonthEnd, "month");
+    const priorYtd = summarizeProduction(deals, `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`, "ytd");
+    const lite = (item: typeof summary) => ({ label: item.label, totalAp: item.totalAp, dealsInPeriod: item.dealsInPeriod, avgMonthlyPremium: item.avgMonthlyPremium });
+    const member = await getMembership(sql, actorId);
+    const teamGoal = member
+      ? await sql.get<{ target: number }>("SELECT target FROM goals WHERE owner_id = ? AND scope = 'team' AND metric = 'premium' AND period = 'month'", [member.team_id])
+      : null;
+    const summed = people.reduce((total, person) => total + (person.monthly_goal || 0), 0);
+    const goalTarget = teamGoal && teamGoal.target > 0 ? teamGoal.target : summed;
+    const range = productionRange(period, today);
+    const hatDays = await hatTrickDaysByAgent(sql, people.map((person) => person.id));
+    const breakdown = [];
+    let chargeMonth = 0;
+    let chargeCount = 0;
+    let chargeYtd = 0;
+    let chargeAll = 0;
+    for (const person of people) {
+      const own = deals.filter((deal) => deal.agentId === person.id);
+      const personSummary = summarizeProduction(own, today, period);
+      const hits = (hatDays.get(person.id) ?? []).filter((day) => isHatTrick(day.deals) && day.day <= today && (!range.from || day.day >= range.from)).length;
+      const impact = await chargebackImpact(sql, person.id, today);
+      chargeMonth += impact.month;
+      chargeCount += impact.monthCount;
+      chargeYtd += impact.ytd;
+      chargeAll += impact.allTime;
+      breakdown.push({
+        id: person.id,
+        name: person.name,
+        ap: personSummary.totalAp,
+        deals: personSummary.dealsInPeriod,
+        hatTricks: hits,
+        chargebacks: impact.monthCount,
+        goal: person.monthly_goal || 0,
+        goalPct: person.monthly_goal > 0 ? summarizeProduction(own, today, "month").totalAp / person.monthly_goal : null,
+      });
+    }
     return {
       scope: "team" as const,
       period,
@@ -971,8 +1012,14 @@ export async function homeProduction(sql: Sql, actorId: string, scope: string, p
       dealsInPeriod: summary.dealsInPeriod,
       missingPremium: summary.missingPremium,
       dailyAll: dailySeries(deals, null, today, today),
-      goal: null as number | null,
+      goal: period === "month" && goalTarget > 0 ? goalTarget : null,
       people: people.length,
+      summary,
+      month,
+      compare: { prevMonth: lite(prevMonth), priorYtd: lite(priorYtd), monthEnd: lastDayOfMonth(today) },
+      goals: { premiumMonth: goalTarget > 0 ? { target: goalTarget, actual: month.totalAp } : null },
+      chargebacks: { month: chargeMonth, monthCount: chargeCount, ytd: chargeYtd, allTime: chargeAll },
+      breakdown,
     };
   }
   const mine = await productionFor(sql, actorId, actorId, period, today, now, platformOwner);

@@ -35,6 +35,28 @@ async function daysFor(sql: Sql, agentIds: string[]): Promise<HatTrickDay[]> {
   return [...map.values()];
 }
 
+export async function hatTrickDaysByAgent(sql: Sql, agentIds: string[]): Promise<Map<string, { day: string; deals: number }[]>> {
+  const map = new Map<string, { day: string; deals: number }[]>();
+  if (!agentIds.length) return map;
+  const deals = await sql.all<Deal>(
+    `SELECT agent_id, pipeline_status, sold_date, created_at FROM policies WHERE agent_id IN (${agentIds.map(() => "?").join(",")})`,
+    agentIds,
+  );
+  const counts = new Map<string, number>();
+  for (const deal of deals) {
+    if (!countsAsDeal(deal)) continue;
+    const key = `${deal.agent_id}:${soldDay(deal)}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const [key, deals] of counts) {
+    const [agentId, day] = key.split(":");
+    const list = map.get(agentId!) ?? [];
+    list.push({ day: day!, deals });
+    map.set(agentId!, list);
+  }
+  return map;
+}
+
 export async function hatTrickBoard(sql: Sql, actorId: string, targetId: string, scope: string, month: string, today: string, platformOwner: boolean) {
   const team = scope === "team";
   if (team || targetId !== actorId) {
