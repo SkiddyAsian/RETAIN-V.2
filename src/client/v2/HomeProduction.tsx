@@ -43,7 +43,7 @@ export function HomeProduction() {
           <p className="v2-eyebrow text-[11px] font-semibold uppercase tracking-[0.2em] text-teal">{scope === "team" ? "Team production" : "Personal production"}</p>
           <h2 className="mt-1 font-display text-2xl text-ink sm:text-3xl">Total AP, <span className="v2-gold-text">running</span></h2>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {canManage ? (
             <Segmented
               value={scope}
@@ -51,15 +51,17 @@ export function HomeProduction() {
               options={[{ value: "personal", label: "Personal" }, { value: "team", label: "Team" }]}
             />
           ) : null}
-          <Segmented
-            value={period}
-            onChange={changePeriod}
-            options={[
-              { value: "month", label: "This month" },
-              { value: "ytd", label: "Year to date" },
-              { value: "all", label: "All time" },
-            ]}
-          />
+          <div className="flex max-w-full flex-wrap rounded-full border border-line bg-paper/40 p-1">
+            {([
+              ["month", "This month"],
+              ["ytd", "Year to date"],
+              ["all", "All time"],
+            ] as const).map(([value, label]) => (
+              <button key={value} type="button" onClick={() => changePeriod(value)} className={`v2-tap rounded-full px-3 py-1 text-xs font-medium ${period === value ? "bg-teal text-[color:var(--color-on-accent,#0a0a0a)]" : "text-muted hover:text-ink"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       {error ? <p className="relative mt-4 text-sm text-danger">{error}</p> : null}
