@@ -633,7 +633,7 @@ async function personSnapshot(sql: Sql, agentId: string, today: string, now: str
   return { agent, deals, days, goals: sortGoals(mine), game, metrics, weeks, lastActive };
 }
 
-export async function homeData(sql: Sql, agentId: string, today: string, now: string) {
+export async function homeData(sql: Sql, agentId: string, today: string, now: string, platformOwner = false) {
   const me = await personSnapshot(sql, agentId, today, now);
   const payouts = await payoutBoard(sql, agentId, today.slice(0, 7), today, now);
   const member = await getMembership(sql, agentId);
@@ -643,7 +643,8 @@ export async function homeData(sql: Sql, agentId: string, today: string, now: st
     goals: ReturnType<typeof goalView>[];
     roster: { id: string; name: string; premium: number; deals: number; goal: number; percent: number; streak: number; level: number }[];
   };
-  if (member) {
+  const managerPortal = platformOwner || member?.role === "manager" || (await downline(sql, agentId)).some((person) => person.id !== agentId);
+  if (member && managerPortal) {
     const peopleIds = await teamPeopleIds(sql, member.team_id);
     const deals = await dealsFor(sql, peopleIds);
     const kpis = await kpisFor(sql, peopleIds, addDays(today, -40));

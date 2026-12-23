@@ -45,6 +45,13 @@ export async function loaPortalAccess(sql: Sql, actorId: string, platformOwner: 
   return { allowed: await canUseLoaPortal(sql, actorId, platformOwner) };
 }
 
+/** Same rule as the LOA switch: owner, manager, or anyone with a downline. */
+export async function requireManagerPortal(sql: Sql, actorId: string, platformOwner: boolean) {
+  if (!(await canUseLoaPortal(sql, actorId, platformOwner))) {
+    throw new HttpError("Team production is for the manager portal.", 403);
+  }
+}
+
 export async function loaPortal(sql: Sql, actorId: string, platformOwner: boolean, today: string) {
   const roster = await loaPeople(sql, actorId, platformOwner);
   const agents = roster.filter((agent) => agent.division === "loa");

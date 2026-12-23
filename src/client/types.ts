@@ -19,6 +19,7 @@ export type Agent = {
   teamRole: "manager" | "agent" | null;
   teamId: string | null;
   platformOwner: boolean;
+  managerPortal?: boolean;
   comp: { note: string; expiresAt: string | null } | null;
 };
 

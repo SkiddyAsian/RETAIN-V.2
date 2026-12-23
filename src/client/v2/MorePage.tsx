@@ -5,7 +5,7 @@ import { PageHead } from "./ui";
 
 export function MorePage() {
   const { agent } = useAuth();
-  const canManage = Boolean(agent?.teamRole === "manager" || agent?.platformOwner);
+  const canManage = Boolean(agent?.managerPortal || agent?.teamRole === "manager" || agent?.platformOwner);
   const groups = moreGroups(canManage, Boolean(agent?.platformOwner));
   return (
     <div>

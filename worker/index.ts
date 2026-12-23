@@ -173,6 +173,7 @@ import { leaderboard as leaderboardV2,
 import { carrierLevels, chargebackBoard, chargebackImpact, createCustomField, customValuesFor, deleteChargeback, deleteCustomField, deleteRetention, getPrefs, listCustomFields, listRetention, saveChargeback, savePrefs, saveRetention, setCarrierLevel, setCarrierPortal, setCustomValues, updateCustomField } from "../src/server/v3";
 import { addPayoutNote, addPayoutPolicy, payoutDesk, savePayoutCarrier, savePayoutDisposition } from "../src/server/payout-desk";
 import { addClientPolicy, addPolicyNote, policyEditor, removeClientPolicy, savePolicyEditor } from "../src/server/policy-editor";
+import { canUseLoaPortal, requireManagerPortal } from "../src/server/loa";
 import { loaPortal, loaPortalAccess, setLoaAgentComp } from "../src/server/loa";
 import { retentionSummary } from "../src/domain/retention";
 import { chargebacksCsv } from "../src/domain/chargebacks";
@@ -751,7 +752,7 @@ function ownerFlag(c: Context<AppVars>): boolean {
 }
 
 authed.get("/v2/home", async (c) => {
-  return c.json(await homeData(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString()));
+  return c.json(await homeData(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString(), ownerFlag(c)));
 });
 
 authed.post("/v2/projection", async (c) => {
@@ -858,6 +859,7 @@ authed.get("/v2/progress", async (c) => {
 });
 
 authed.get("/v2/progress/:id", async (c) => {
+  if (c.req.param("id") !== c.get("agent").id) await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   return c.json(await progressFor(c.get("sql"), c.get("agent").id, c.req.param("id"), localToday(), new Date().toISOString(), ownerFlag(c)));
 });
 
@@ -868,6 +870,7 @@ authed.get("/v2/production", async (c) => {
 });
 
 authed.get("/v2/production/:id", async (c) => {
+  if (c.req.param("id") !== c.get("agent").id) await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const period = new URL(c.req.url).searchParams.get("period") || "month";
   return c.json(await productionFor(c.get("sql"), c.get("agent").id, c.req.param("id"), period, localToday(), new Date().toISOString(), ownerFlag(c)));
 });
@@ -927,6 +930,7 @@ authed.put("/v2/custom-values/:entityId", async (c) => {
 });
 
 authed.get("/v2/leaderboard", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const url = new URL(c.req.url);
   return c.json(await leaderboardV2(c.get("sql"), c.get("agent").id, url.searchParams.get("period") || "month", url.searchParams.get("scope") || "individual", localToday(), new Date().toISOString()));
 });
@@ -1003,9 +1007,15 @@ authed.put("/v2/loa/agents/:id/comp", async (c) => {
   return c.json(await setLoaAgentComp(c.get("sql"), c.get("agent").id, c.req.param("id"), body.division, body.level, new Date().toISOString(), isPlatformOwner(c.get("agent").email, config)));
 });
 
-authed.get("/v2/agency-hq", async (c) => c.json(await agencyHq(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString())));
+authed.get("/v2/agency-hq", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
+  return c.json(await agencyHq(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString()));
+});
 
-authed.get("/v2/team", async (c) => c.json(await teamProgress(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString())));
+authed.get("/v2/team", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
+  return c.json(await teamProgress(c.get("sql"), c.get("agent").id, localToday(), new Date().toISOString()));
+});
 
 authed.patch("/v2/agents/:id/comp", async (c) => {
   const body = await readJson(c);
@@ -1078,6 +1088,7 @@ authed.get("/pipeline", async (c) => {
     return c.json(await pipelineDesk(c.get("sql"), agent.id, manager, platform));
   }
   const view = url.searchParams.get("view") === "downline" ? "downline" : "mine";
+  if (view === "downline") await requireManagerPortal(c.get("sql"), agent.id, platform);
   return c.json(await myPipeline(c.get("sql"), agent.id, {
     view,
     manager,
@@ -1090,17 +1101,20 @@ authed.get("/pipeline", async (c) => {
 });
 
 authed.get("/agency/summary", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const url = new URL(c.req.url);
   const today = new Date().toISOString().slice(0, 10);
   return c.json(await agencySummary(c.get("sql"), c.get("agent").id, (url.searchParams.get("timeframe") || "mtd") as Timeframe, today));
 });
 
 authed.get("/agency/eod", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const url = new URL(c.req.url);
   return c.json(await endOfDay(c.get("sql"), c.get("agent").id, url.searchParams.get("date"), new Date()));
 });
 
 authed.get("/agency/policies", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const url = new URL(c.req.url);
   return c.json({
     policies: await agencyPolicies(c.get("sql"), c.get("agent").id, {
@@ -1114,6 +1128,7 @@ authed.get("/agency/policies", async (c) => {
 });
 
 authed.get("/team/hierarchy", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const url = new URL(c.req.url);
   const config = readConfig(c.env, c.req.url);
   const agent = c.get("agent");
@@ -1121,6 +1136,7 @@ authed.get("/team/hierarchy", async (c) => {
 });
 
 authed.get("/team/pipeline", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const url = new URL(c.req.url);
   const config = readConfig(c.env, c.req.url);
   const agent = c.get("agent");
@@ -1208,6 +1224,7 @@ authed.post("/crm/tasks/:id/toggle", async (c) => {
   return c.json({ ok: true });
 });
 authed.get("/leaderboard", async (c) => {
+  await requireManagerPortal(c.get("sql"), c.get("agent").id, ownerFlag(c));
   const url = new URL(c.req.url);
   return c.json({ rows: await leaderboard(c.get("sql"), c.get("agent").id, (url.searchParams.get("timeframe") || "mtd") as Timeframe, new Date().toISOString().slice(0, 10)) });
 });
@@ -2638,6 +2655,7 @@ async function presentAgent(c: { env: Env; req: { url: string } }, agent: AgentR
     teamRole: extras.teamRole,
     teamId: extras.teamId,
     platformOwner: isPlatformOwner(agent.email, config),
+    managerPortal: await canUseLoaPortal(sql, agent.id, isPlatformOwner(agent.email, config)),
     comp: compActive && comp ? { note: comp.note, expiresAt: comp.expires_at } : null,
   };
 }
