@@ -153,11 +153,14 @@ html[data-theme="ocean"] body {
 @keyframes sb-scroll{to{transform:translateX(-100%)}}
 @media(max-width:720px){.sb-board{grid-template-columns:1fr}.sb-feed{border-left:0;border-top:1px solid #00f0ff55;padding:10px 0 0}.sb-feed ul{max-height:220px}.sb-plot{height:180px}}
 @media(prefers-reduced-motion:reduce){.sb-num::before,.sb-num::after,.sb-marquee span,.sb-feed li,.sb-crush .sb-ring-gold{animation:none!important}}
+.v2-shell { grid-template-columns: 208px minmax(0, 1fr); }
+html[data-spotify="open"] .v2-shell { grid-template-columns: 300px minmax(0, 1fr); }
 #spotify-dock { height: 3rem; }
-html[data-spotify="open"] #spotify-dock { height: 7.75rem; }
+html[data-spotify="open"] #spotify-dock { height: 12.25rem; }
 #spotify-mobile-dock { display: none; height: 0; }
 @media (max-width: 767px) {
-  html[data-spotify="open"] #spotify-mobile-dock { display: block; height: 7.75rem; margin: 0.5rem 0.75rem 0; width: calc(100% - 1.5rem); }
+  .v2-shell { grid-template-columns: minmax(0, 1fr); }
+  html[data-spotify="open"] #spotify-mobile-dock { display: block; height: 12.25rem; margin: 0.5rem 0.75rem 0; width: calc(100% - 1.5rem); }
 }
 .v2-gold-text {
   background: linear-gradient(90deg, var(--g1, #b8962e) 0%, var(--g4, #f5e6a8) 25%, var(--g2, #d4af37) 50%, var(--g4, #f5e6a8) 75%, var(--g1, #b8962e) 100%);

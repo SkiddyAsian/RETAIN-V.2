@@ -204,7 +204,7 @@ export function ProductionPage() {
   const xpIn = Math.max(0, g.xp - g.xpFloor);
   const bestMonthPremium = Math.max(0, ...m.months.map((row) => row.premium));
   const bestMonth = m.months.reduce((best, row) => (row.premium > (best?.premium ?? -1) ? row : best), m.months[0]);
-  const title = data.you ? "Your production" : `${data.agent.name}'s production`;
+  const title = teamData ? "Team production" : data.you ? "Your production" : `${data.agent.name}'s production`;
   const values = { ...data.customValues, ...localValues };
   const custom = withoutLeadSource(data.customFields);
   const monthBest = m.bestDay;
@@ -264,7 +264,7 @@ export function ProductionPage() {
         <Particles className="absolute inset-0 h-full w-full" />
         <div className="pointer-events-none absolute -left-24 -top-28 h-72 w-72 rounded-full bg-[var(--g2)]/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-[var(--g2)]/10 blur-3xl" />
-        <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center" data-hat-trick-block="">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               {teamData ? (
@@ -337,7 +337,7 @@ export function ProductionPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="stat-cards">
         <StatCard index={0} label="Deals submitted this month" ring={data.goals.policiesMonth ? data.goals.policiesMonth.actual / data.goals.policiesMonth.target : m.dealsInPeriod / Math.max(1, ...m.months.map((row) => row.deals))} ringSub={data.goals.policiesMonth ? "of goal" : "of best"}>
           <CountUp value={s.dealsThisMonth} format={(value) => String(Math.round(value))} className="v2-bignum" replayKey={period} />
-          <p className="mt-1 text-[11px] text-muted">{period === "month" ? title : `${s.dealsInPeriod} in ${s.label.toLowerCase()}`}</p>
+          <p className="mt-1 text-[11px] text-muted" data-testid="deals-card-scope">{period === "month" ? title : `${s.dealsInPeriod} in ${s.label.toLowerCase()}`}</p>
           {period === "month" ? <div className="mt-2"><MomChip value={delta(m.dealsInPeriod, data.compare.prevMonth.dealsInPeriod)} label={`vs ${data.compare.prevMonth.label.split(" ")[0]}`} /></div> : null}
         </StatCard>
         <StatCard index={1} label="Avg monthly premium" ring={s.avgMonthlyPremium != null && data.compare.prevMonth.avgMonthlyPremium ? s.avgMonthlyPremium / data.compare.prevMonth.avgMonthlyPremium : 0} ringSub="vs last mo">

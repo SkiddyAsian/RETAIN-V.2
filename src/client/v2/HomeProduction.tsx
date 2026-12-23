@@ -75,16 +75,18 @@ export function HomeProduction() {
       {!data && !error ? <div className="relative mt-4 h-40 animate-pulse rounded-2xl bg-paper/40" /> : null}
       {data ? (
         <div className="relative mt-4">
+          <div data-hat-trick-block="">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted">Total AP</p>
           <div className="v2-bignum mt-1 !text-[clamp(2.4rem,8vw,4.5rem)] leading-none" data-testid="home-hero-ap">
             <Odometer text={money(data.totalAp)} replayKey={`${scope}-${period}-${data.totalAp}`} className="font-display text-[var(--g3)] drop-shadow-[0_0_24px_var(--g2)]" />
           </div>
           <div className="mt-2"><HatTrickChip scope={scope} /></div>
-          <p className="mt-2 text-xs text-muted">
+          <p className="mt-2 text-xs text-muted" data-testid="home-deals-line">
             {data.dealsInPeriod} {data.dealsInPeriod === 1 ? "deal" : "deals"} in {data.label.toLowerCase()}
             {scope === "team" ? ` · ${data.people} ${data.people === 1 ? "person" : "people"}` : ""}
             {data.missingPremium ? ` · ${data.missingPremium} missing premium` : ""}
           </p>
+          </div>
           <Scoreboard
             points={data.dailyAll}
             today={data.today}

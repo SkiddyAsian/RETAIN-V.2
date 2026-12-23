@@ -44,16 +44,10 @@ export function HatTrickChip({ scope = "personal" }: { scope?: "personal" | "tea
       const chip = buttonRef.current?.getBoundingClientRect();
       if (!chip) return;
       const width = popRef.current?.offsetWidth || 208;
-      const height = popRef.current?.offsetHeight || 180;
       const gap = 8;
-      const roomRight = window.innerWidth - chip.right - gap;
-      let left = chip.right + gap;
-      let top = chip.top;
-      if (roomRight < width) {
-        left = Math.max(gap, Math.min(chip.left, window.innerWidth - width - gap));
-        top = chip.bottom + gap;
-      }
-      if (top + height > window.innerHeight - gap) top = Math.max(gap, Math.min(chip.bottom + gap, window.innerHeight - height - gap));
+      const block = buttonRef.current?.closest("[data-hat-trick-block]")?.getBoundingClientRect();
+      const left = Math.max(gap, Math.min(chip.left, window.innerWidth - width - gap));
+      const top = (block?.bottom ?? chip.bottom) + gap;
       setPos({ top, left });
     };
     place();
