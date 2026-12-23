@@ -465,7 +465,7 @@ export async function seedPortal(sql: Sql, now = new Date()): Promise<void> {
   const stamp = now.toISOString();
   const today = todayIso(now);
   await sql.run(
-    "UPDATE agents SET monthly_goal = 20000, comp_level = 80, advance_percent = 75, advance_months = 9, updated_at = ? WHERE id = ?",
+    "UPDATE agents SET monthly_goal = 30000, comp_level = 80, advance_percent = 75, advance_months = 9, updated_at = ? WHERE id = ?",
     [stamp, casey.id],
   );
   const people = [casey];
@@ -650,7 +650,7 @@ export async function seedV2(sql: Sql, now = new Date()): Promise<void> {
     );
   }
   const goals: [string, string, string, string, number][] = [
-    [casey.id, "me", "premium", "month", 20000],
+    [casey.id, "me", "premium", "month", 30000],
     [casey.id, "me", "policies", "month", 12],
     [casey.id, "me", "dials", "week", 250],
     [casey.id, "me", "appointments", "week", 8],

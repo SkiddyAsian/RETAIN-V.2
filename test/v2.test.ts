@@ -153,14 +153,14 @@ describe("v2 server", () => {
     await sql.run("INSERT INTO team_members (team_id, agent_id, role, created_at) VALUES (?, ?, 'agent', ?)", [team?.id, agent.id, now]);
     await expect(saveGoal(sql, agent.id, { scope: "team", metric: "premium", period: "month", target: 5000 }, now)).rejects.toThrow();
     await saveGoal(sql, manager.id, { scope: "team", metric: "premium", period: "month", target: 50000 }, now);
-    await saveGoal(sql, agent.id, { scope: "me", metric: "premium", period: "month", target: 8000 }, now);
+    await saveGoal(sql, agent.id, { scope: "me", metric: "premium", period: "month", target: 30000 }, now);
     await expect(updateComp(sql, agent.id, agent.id, { compLevel: 120 }, now, false)).rejects.toThrow();
     await expect(updateComp(sql, manager.id, outsider.id, { compLevel: 90 }, now, false)).rejects.toThrow();
     await updateComp(sql, manager.id, agent.id, { compLevel: 70, advancePercent: 80 }, now, false);
     await expect(progressFor(sql, agent.id, manager.id, today, now, false)).rejects.toThrow();
     const progress = await progressFor(sql, manager.id, agent.id, today, now, false);
     expect(progress.agent.compLevel).toBe(70);
-    expect(progress.goals[0].target).toBe(8000);
+    expect(progress.goals[0].target).toBe(30000);
     const home = await homeData(sql, agent.id, today, now);
     expect(home.team).toBeNull();
     const managerHome = await homeData(sql, manager.id, today, now);

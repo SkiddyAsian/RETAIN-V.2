@@ -108,7 +108,7 @@ export async function endOfDay(sql: Sql, actorId: string, date: string | null, n
   const weekStart = mondayOf(day);
   const monthStart = `${day.slice(0, 7)}-01`;
   const writers = new Set(deals.filter((row) => (row.sold_date || "").slice(0, 10) === day && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered").map((row) => row.agent_id));
-  const goal = sum(people.map((person) => Number(person.monthly_goal || 0)));
+  const goal = sum(people.map((person) => Math.max(Number(person.monthly_goal || 0), 30000)));
   const monthPremium = sum(deals.filter((row) => row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered" && (row.sold_date || "") >= monthStart && (row.sold_date || "") <= day).map((row) => premiumOf(row.annual_premium)));
   const rows = people.map((person) => {
     const dayDeals = deals.filter((row) => row.agent_id === person.id && (row.sold_date || "").slice(0, 10) === day && row.pipeline_status !== "Cancelled" && row.pipeline_status !== "Surrendered");
@@ -126,7 +126,7 @@ export async function endOfDay(sql: Sql, actorId: string, date: string | null, n
       weekDeals: weekDeals.length,
       monthPremium: sum(monthDeals.map((row) => premiumOf(row.annual_premium))),
       monthDeals: monthDeals.length,
-      goal: Number(person.monthly_goal || 0),
+      goal: Math.max(Number(person.monthly_goal || 0), 30000),
       lastSale: last,
       dials: Number(activity?.dials || 0),
       calls: Number(activity?.answers || 0),

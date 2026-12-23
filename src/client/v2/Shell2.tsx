@@ -181,7 +181,7 @@ export function Shell2() {
             </button>
           </div>
         </header>
-        <main key={location.pathname} className={cn("v2-page mx-auto w-full", board ? "max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4" : "max-w-7xl px-4 py-5 sm:px-6 sm:py-7", prefs.spotifyPlayer ? "pb-36 md:pb-28" : "pb-8 md:pb-0")}>
+        <main key={location.pathname} className={cn("v2-page mx-auto w-full", board ? "max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4" : "max-w-7xl px-4 py-5 sm:px-6 sm:py-7", prefs.spotifyPlayer && location.pathname !== "/music" ? "pb-36 md:pb-28" : "pb-8 md:pb-0")}>
           <Outlet context={{ openKpi: (day: string) => { setKpiDay(day); setKpiOpen(true); } }} />
         </main>
       </div>

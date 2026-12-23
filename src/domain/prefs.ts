@@ -57,6 +57,7 @@ export const NAV_TABS = [
   { id: "va", label: "VA Desk" },
   { id: "payouts", label: "Payouts" },
   { id: "schedule", label: "Commission Schedule" },
+  { id: "music", label: "Music" },
   { id: "production", label: "Production" },
   { id: "agency", label: "Agency HQ" },
   { id: "leaderboard", label: "Leaderboard" },
@@ -69,7 +70,7 @@ export const NAV_GROUPS: { label: string; ids: NavId[] }[] = [
   { label: "Today", ids: ["home"] },
   { label: "Sales", ids: ["pipeline", "production"] },
   { label: "Retention", ids: ["retention", "chargebacks", "va"] },
-  { label: "Money", ids: ["payouts", "schedule"] },
+  { label: "Money", ids: ["payouts", "schedule", "music"] },
   { label: "Team", ids: ["agency", "leaderboard", "team", "arena", "progress"] },
   { label: "More", ids: ["more"] },
 ];
@@ -194,7 +195,7 @@ const PREVIOUS_NAV = ["home", "agency", "production", "leaderboard", "payouts", 
 /** The previous default sidebar gets Pipeline after Production. Custom orders are left as saved. */
 function withPipelineAfterProduction(raw: unknown, order: NavId[]): NavId[] {
   if (Array.isArray(raw) && raw.includes("pipeline")) return order;
-  const current = order.filter((id) => id !== "pipeline" && id !== "schedule");
+  const current = order.filter((id) => id !== "pipeline" && id !== "schedule" && id !== "music");
   const previousDefault = current.length === PREVIOUS_NAV.length && current.every((id, index) => id === PREVIOUS_NAV[index]);
   if (!previousDefault) return order;
   const rest: NavId[] = [...current];
@@ -202,6 +203,8 @@ function withPipelineAfterProduction(raw: unknown, order: NavId[]): NavId[] {
   rest.splice(at + 1, 0, "pipeline");
   const payout = rest.indexOf("payouts");
   rest.splice(payout < 0 ? rest.length : payout + 1, 0, "schedule");
+  const schedule = rest.indexOf("schedule");
+  rest.splice(schedule < 0 ? rest.length : schedule + 1, 0, "music");
   return rest;
 }
 

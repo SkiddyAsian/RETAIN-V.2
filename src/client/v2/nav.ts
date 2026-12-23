@@ -1,4 +1,4 @@
-import { Award, Crown, BarChart3, Bell, BookOpen, Building2, ClipboardList, FileSpreadsheet, FileText, GitBranch, Grid2x2, Home, LayoutDashboard, LifeBuoy, LineChart, Library, Mail, MessageSquare, Palette, Percent, RotateCcw, ScrollText, Settings, Shield, ShieldAlert, SlidersHorizontal, Swords, TrendingUp, Trophy, Upload, UserCog, Users, CalendarClock, type LucideIcon } from "lucide-react";
+import { Award, Crown, BarChart3, Bell, BookOpen, Building2, ClipboardList, FileSpreadsheet, FileText, GitBranch, Grid2x2, Home, LayoutDashboard, LifeBuoy, LineChart, Library, Mail, MessageSquare, Music, Palette, Percent, RotateCcw, ScrollText, Settings, Shield, ShieldAlert, SlidersHorizontal, Swords, TrendingUp, Trophy, Upload, UserCog, Users, CalendarClock, type LucideIcon } from "lucide-react";
 import type { NavId } from "../../domain/prefs";
 
 export type NavItem = { id: NavId; to: string; label: string; icon: LucideIcon; end?: boolean };
@@ -8,6 +8,7 @@ export const NAV_META: Record<NavId, NavItem> = {
   agency: { id: "agency", to: "/agency", label: "Agency HQ", icon: Crown },
   production: { id: "production", to: "/production", label: "Production", icon: TrendingUp, end: true },
   schedule: { id: "schedule", to: "/commission-schedule", label: "Schedule", icon: Percent },
+  music: { id: "music", to: "/music", label: "Music", icon: Music },
   pipeline: { id: "pipeline", to: "/pipeline", label: "Pipeline", icon: GitBranch, end: true },
   leaderboard: { id: "leaderboard", to: "/leaderboard", label: "Leaderboard", icon: Trophy, end: true },
   payouts: { id: "payouts", to: "/payouts", label: "Payouts", icon: CalendarClock },
@@ -31,6 +32,7 @@ export function moreGroups(canManage: boolean, platformOwner: boolean): { title:
         { to: "/pipeline", label: "Pipeline", icon: GitBranch, hint: "Underwriting, approved, and issue paid" },
         { to: "/production", label: "Production", icon: TrendingUp, hint: "Total AP, average monthly premium, deals this month" },
         { to: "/commission-schedule", label: "Commission Schedule", icon: Percent, hint: "Carrier rates by contract level" },
+        { to: "/music", label: "Music", icon: Music, hint: "Your Spotify playlist" },
         { to: "/book", label: "Book of business", icon: Library, hint: "Search, edit, and mark issue paid" },
         ...(canManage ? [{ to: "/leaderboard", label: "Leaderboard", icon: Trophy, hint: "Rank, podium, individual or team" }] : []),
         { to: "/tracker", label: "Tracker", icon: ClipboardList, hint: "Activity, expenses, and profit" },
